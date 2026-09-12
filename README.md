@@ -5,7 +5,9 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Planning phase. Application scaffolding has not started.
+Foundation phase. The solution contains a layered ASP.NET Core backend, a
+React/TypeScript web client, and initial smoke tests. Business modules have not
+started.
 
 ## Confirmed deployment model
 
@@ -25,6 +27,34 @@ Planning phase. Application scaffolding has not started.
 - Tailwind CSS
 - xUnit, Vitest, and React Testing Library
 
+## Repository layout
+
+```text
+src/
+  MediFlow.Api/             HTTP API and composition root
+  MediFlow.Application/     Use cases and application contracts
+  MediFlow.Domain/          Business model and rules
+  MediFlow.Infrastructure/  PostgreSQL and external infrastructure
+  mediflow-web/             React web client
+tests/
+  MediFlow.Domain.Tests/
+  MediFlow.Api.IntegrationTests/
+```
+
+## Development commands
+
+```powershell
+dotnet restore
+dotnet build --no-restore
+dotnet test --no-build
+
+cd src/mediflow-web
+npm install
+npm run lint
+npm run test
+npm run build
+```
+
 ## Planning documents
 
 - [Product requirements](docs/product-requirements.md)
@@ -36,4 +66,3 @@ Planning phase. Application scaffolding has not started.
 - [Testing strategy](docs/testing-strategy.md)
 - [Implementation plan](docs/implementation-plan.md)
 - [Decisions and open questions](docs/decisions-and-open-questions.md)
-
