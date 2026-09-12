@@ -1,15 +1,19 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
 describe('App', () => {
-  it('identifies the product and offline deployment model', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }))
+  })
+
+  it('shows individual employee sign in when there is no session', async () => {
     render(<App />)
 
     expect(
-      screen.getByRole('heading', { name: 'MediFlow Pharmacy' }),
+      await screen.findByRole('heading', { name: 'Sign in to continue' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Internet not required')).toBeInTheDocument()
+    expect(screen.getByLabelText('Username')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
   })
 })
-

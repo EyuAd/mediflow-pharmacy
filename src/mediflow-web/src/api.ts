@@ -1,0 +1,53 @@
+export type AuthenticatedUser = {
+  id: string
+  username: string
+  fullName: string
+  role: string
+  permissions: string[]
+}
+
+export type UserSummary = {
+  id: string
+  username: string
+  fullName: string
+  role: string
+  isActive: boolean
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    ...options,
+  })
+
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    throw new Error(problem?.message ?? problem?.title ?? 'Request failed.')
+  }
+
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
+}
+
+export const authApi = {
+  me: () => request<AuthenticatedUser>('/api/auth/me'),
+  login: (username: string, password: string) =>
+    request<AuthenticatedUser>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+}
+
+export const usersApi = {
+  list: () => request<UserSummary[]>('/api/users'),
+  create: (input: { username: string; fullName: string; password: string; role: string }) =>
+    request<UserSummary>('/api/users', { method: 'POST', body: JSON.stringify(input) }),
+  setActive: (id: string, isActive: boolean) =>
+    request<void>(`/api/users/${id}/active`, {
+      method: 'PUT',
+      body: JSON.stringify({ isActive }),
+    }),
+}
+

@@ -1,0 +1,23 @@
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace MediFlow.Api.IntegrationTests;
+
+public sealed class AuthorizationBoundaryTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly HttpClient _client;
+
+    public AuthorizationBoundaryTests(WebApplicationFactory<Program> factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task AnonymousUserCannotListUsers()
+    {
+        using var response = await _client.GetAsync("/api/users");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+}
+

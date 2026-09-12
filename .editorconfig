@@ -16,3 +16,5 @@ csharp_new_line_before_open_brace = all
 [*.md]
 trim_trailing_whitespace = false
 
+[**/Migrations/*.cs]
+dotnet_diagnostic.CA1861.severity = none

@@ -5,9 +5,11 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Foundation phase. The solution contains a layered ASP.NET Core backend, a
-React/TypeScript web client, and initial smoke tests. Business modules have not
-started.
+Identity foundation phase. The solution contains a layered ASP.NET Core backend,
+a React/TypeScript web client, PostgreSQL identity migration, secure cookie
+authentication, role permissions, and user-administration foundations. A local
+PostgreSQL server and initial-admin bootstrap are still required before interactive
+login can be exercised end to end.
 
 ## Confirmed deployment model
 
@@ -54,6 +56,24 @@ npm run lint
 npm run test
 npm run build
 ```
+
+## Identity endpoints
+
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+- `GET /api/users` (`users.manage` permission required)
+- `POST /api/users` (`users.manage` permission required)
+- `PUT /api/users/{id}/active` (`users.manage` permission required)
+
+Passwords use Argon2id with a unique random salt. Authentication cookies are
+HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.
+
+## Current environment requirement
+
+PostgreSQL 18 must be installed before applying the initial migration. Keep the
+connection string in local configuration or environment secrets and never commit
+database passwords to Git.
 
 ## Planning documents
 
