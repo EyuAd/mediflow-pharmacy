@@ -1,0 +1,45 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { backupsApi, type BackupSummary } from './api'
+
+const formatSize = (bytes: number) => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+
+export function BackupManagement() {
+  const [backups, setBackups] = useState<BackupSummary[]>([])
+  const [createReason, setCreateReason] = useState('Scheduled local backup')
+  const [verifyReason, setVerifyReason] = useState('Pre-restore integrity check')
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  useEffect(() => { backupsApi.list().then(setBackups).catch((reason) => setError(reason instanceof Error ? reason.message : 'Could not load backups.')) }, [])
+
+  async function create(event: FormEvent) {
+    event.preventDefault(); setBusy('create'); setError(''); setSuccess('')
+    try {
+      const backup = await backupsApi.create(createReason)
+      setBackups((current) => [backup, ...current])
+      setSuccess(`${backup.fileName} was created and checksummed successfully.`)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Backup creation failed.') }
+    finally { setBusy('') }
+  }
+
+  async function verify(id: string) {
+    setBusy(id); setError(''); setSuccess('')
+    try {
+      const verified = await backupsApi.verify(id, verifyReason)
+      setBackups((current) => current.map((item) => item.id === id ? verified : item))
+      setSuccess(`${verified.fileName} passed checksum and PostgreSQL format validation.`)
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Backup verification failed.') }
+    finally { setBusy('') }
+  }
+
+  return <section aria-labelledby="backups-title">
+    <div className="section-heading"><div><p className="eyebrow">Disaster recovery</p><h2 id="backups-title">Backup & recovery</h2></div><span className="count-chip">{backups.length} local backups</span></div>
+    <div className="backup-grid">
+      <form className="backup-card" onSubmit={create}><h3>Create a protected snapshot</h3><p>Creates a PostgreSQL backup locally, computes its SHA-256 checksum, and records the action.</p><label>Reason<textarea value={createReason} minLength={5} maxLength={500} onChange={(event) => setCreateReason(event.target.value)} required /></label><button className="primary-button" disabled={busy !== ''} type="submit">{busy === 'create' ? 'Creating backup…' : 'Create backup now'}</button></form>
+      <div className="backup-card recovery-card"><h3>Recovery safety</h3><p>Verify a backup here before restoration. The actual restore is intentionally performed on the server while MediFlow is stopped.</p><label>Verification reason<input value={verifyReason} minLength={5} maxLength={500} onChange={(event) => setVerifyReason(event.target.value)} required /></label><small>Keep a second copy on encrypted removable storage. A backup on the server’s own disk is not enough.</small></div>
+    </div>
+    {error && <p className="error" role="alert">{error}</p>}{success && <p className="success" role="status">{success}</p>}
+    <div className="table-wrap"><table><thead><tr><th>Created</th><th>Backup file</th><th>Size</th><th>Integrity</th><th>Checksum</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{backups.map((backup) => <tr key={backup.id}><td>{new Date(backup.createdAtUtc).toLocaleString()}</td><td>{backup.fileName}</td><td>{formatSize(backup.sizeBytes)}</td><td><span className={`pill ${backup.integrityVerified ? 'active' : 'warning'}`}>{backup.integrityVerified ? 'Verified' : 'Not yet verified'}</span>{backup.lastVerifiedAtUtc && <span className="cell-note">{new Date(backup.lastVerifiedAtUtc).toLocaleString()}</span>}</td><td><code title={backup.sha256}>{backup.sha256.slice(0, 12)}…</code></td><td><div className="row-actions"><button className="text-button" disabled={busy !== '' || verifyReason.trim().length < 5} onClick={() => void verify(backup.id)} type="button">{busy === backup.id ? 'Verifying…' : 'Verify'}</button><a className="text-button" href={backupsApi.downloadUrl(backup.id)}>Download</a></div></td></tr>)}</tbody></table>{backups.length === 0 && <p className="table-message">No backups have been created yet.</p>}</div>
+  </section>
+}

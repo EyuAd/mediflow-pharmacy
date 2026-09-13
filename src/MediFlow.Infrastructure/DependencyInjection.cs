@@ -1,4 +1,5 @@
 using MediFlow.Application.Auditing;
+using MediFlow.Application.Backups;
 using MediFlow.Application.Catalogue;
 using MediFlow.Application.Clinical;
 using MediFlow.Application.Identity;
@@ -7,6 +8,7 @@ using MediFlow.Application.Reports;
 using MediFlow.Application.Returns;
 using MediFlow.Application.Sales;
 using MediFlow.Infrastructure.Auditing;
+using MediFlow.Infrastructure.Backups;
 using MediFlow.Infrastructure.Catalogue;
 using MediFlow.Infrastructure.Clinical;
 using MediFlow.Infrastructure.Identity;
@@ -22,7 +24,11 @@ namespace MediFlow.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddMediFlowInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddMediFlowInfrastructure(
+        this IServiceCollection services,
+        string connectionString,
+        string backupDirectory,
+        string? postgreSqlBinPath)
     {
         services.AddDbContext<MediFlowDbContext>(options => options.UseNpgsql(connectionString));
         services.AddSingleton(TimeProvider.System);
@@ -35,6 +41,8 @@ public static class DependencyInjection
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddSingleton(new BackupOptions(connectionString, backupDirectory, postgreSqlBinPath));
+        services.AddScoped<IBackupService, PostgresBackupService>();
         return services;
     }
 }

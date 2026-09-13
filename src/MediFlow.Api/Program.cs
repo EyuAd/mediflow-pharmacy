@@ -11,9 +11,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
-builder.Services.AddMediFlowInfrastructure(
-    builder.Configuration.GetConnectionString("MediFlow")
-    ?? "Host=localhost;Database=mediflow;Username=mediflow_app");
+var connectionString = builder.Configuration.GetConnectionString("MediFlow")
+    ?? "Host=localhost;Database=mediflow;Username=mediflow_app";
+var backupDirectory = builder.Configuration["Backup:DirectoryPath"]
+    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediFlow", "Backups");
+builder.Services.AddMediFlowInfrastructure(connectionString, backupDirectory, builder.Configuration["Backup:PostgreSqlBinPath"]);
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {

@@ -15,6 +15,8 @@ The administrator financial dashboard reconciles completed sales, refunds,
 collections, customer credit, batch costs, and estimated gross profit.
 Operational reporting adds inventory valuation, potential margin, low-stock and
 90-day expiry risk, while the protected audit viewer provides traceability.
+Administrators can create, download, and restore-readiness verify local PostgreSQL
+backups; recovery itself uses a guarded offline Windows procedure.
 
 ## Confirmed deployment model
 
@@ -132,6 +134,19 @@ and provide a print-optimized summary and transaction detail. Tax remains exclud
 
 - `GET /api/reports/inventory` (`reports.financial.view` permission required)
 - `GET /api/audit` (`audit.view` permission required)
+
+## Backup endpoints
+
+- `GET /api/backups` (`backup.create` permission required)
+- `POST /api/backups` (`backup.create` permission and reason required)
+- `GET /api/backups/{id}/download` (`backup.create` permission required)
+- `POST /api/backups/{id}/verify` (`backup.restore` permission and reason required)
+
+Backup creation uses PostgreSQL's custom format, writes through a temporary file,
+and records a SHA-256 checksum before publishing the completed file. The default
+directory is `%LOCALAPPDATA%\MediFlow\Backups`; configure `Backup:DirectoryPath`
+to place production copies on the intended server disk. See the recovery guide
+before testing a restore.
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

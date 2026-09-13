@@ -154,6 +154,15 @@ th { color: #6d8179; font-size: .72rem; letter-spacing: .07em; text-transform: u
 .operational-report { border-top: 2px solid #dce7e2; margin-top: 2rem; padding-top: 1.5rem; }
 .audit-filters { align-items: end; display: grid; gap: 1rem; grid-template-columns: 2fr 1fr 1fr auto; margin: 1.3rem 0; }
 .audit-filters code, td code { background: #edf3f0; border-radius: .35rem; color: #245b49; padding: .2rem .4rem; }
+.backup-grid { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; margin: 1.3rem 0; }
+.backup-card { background: #fff; border: 1px solid #dce7e2; border-radius: .85rem; padding: 1rem; }
+.backup-card h3 { color: #193a30; margin: 0; }
+.backup-card p, .backup-card small { color: #71857e; line-height: 1.5; }
+.backup-card textarea { min-height: 4rem; }
+.recovery-card { border-color: #efd9a5; }
+.recovery-card small { display: block; margin-top: 1rem; }
+.row-actions { align-items: center; display: flex; gap: 1rem; }
+.row-actions a { text-decoration: none; }
 .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 @media (max-width: 58rem) { .login-layout { grid-template-columns: 1fr; } .brand-panel { padding: 3rem 2rem; } .application-shell { grid-template-columns: 1fr; } aside { min-height: auto; } .account-card { margin-top: 1rem; } .user-form { grid-template-columns: 1fr 1fr; } .medicine-form { grid-template-columns: 1fr 1fr; } .compact-card { grid-template-columns: 1fr; } }
 @media (max-width: 76rem) { .purchase-line { grid-template-columns: auto 1fr 1fr; } }
@@ -161,6 +170,7 @@ th { color: #6d8179; font-size: .72rem; letter-spacing: .07em; text-transform: u
 @media (max-width: 58rem) { .sale-meta { grid-template-columns: 1fr; } .sale-line { grid-template-columns: auto 1fr; } }
 @media (max-width: 58rem) { .adjustment-form { grid-template-columns: 1fr; } }
 @media (max-width: 58rem) { .audit-filters { grid-template-columns: 1fr; } }
+@media (max-width: 58rem) { .backup-grid { grid-template-columns: 1fr; } }
 @media (max-width: 76rem) { .report-columns { grid-template-columns: 1fr; } }
 @media print { body * { visibility: hidden; } .receipt-paper, .receipt-paper * { visibility: visible; } .receipt-paper { border: 0; left: 0; margin: 0; max-width: none; padding: 0; position: absolute; top: 0; width: 100%; } }
 @media print { .report-print-area, .report-print-area * { visibility: visible; } .report-print-area { left: 0; position: absolute; top: 0; width: 100%; } .report-print-header { display: block; } .metric-grid { grid-template-columns: repeat(4, 1fr); } .metric-grid article { break-inside: avoid; } .report-columns { grid-template-columns: 1fr; } }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace MediFlow.Api.IntegrationTests;
@@ -82,9 +83,18 @@ public sealed class AuthorizationBoundaryTests : IClassFixture<WebApplicationFac
     [Theory]
     [InlineData("/api/reports/inventory")]
     [InlineData("/api/audit")]
+    [InlineData("/api/backups")]
     public async Task AnonymousUserCannotReadAdministrativeOperations(string path)
     {
         using var response = await _client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnonymousUserCannotCreateBackup()
+    {
+        using var response = await _client.PostAsJsonAsync("/api/backups", new { reason = "scheduled backup" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

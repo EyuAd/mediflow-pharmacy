@@ -46,6 +46,7 @@ export type SaleReturnSummary = { id: string; saleId: string; receiptNumber: str
 export type FinancialReport = { from: string; to: string; currency: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number; cashCollectedMinor: number; outstandingCreditMinor: number; estimatedCostMinor: number; estimatedGrossProfitMinor: number; paymentMethods: Array<{ method: string; receivedMinor: number; refundedMinor: number; netCollectedMinor: number }>; dailyTotals: Array<{ date: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number }>; sales: Array<{ saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; cashierName: string; grossMinor: number; returnsMinor: number; netMinor: number; estimatedCostMinor: number; estimatedProfitMinor: number }>; returns: Array<{ returnId: string; receiptNumber: string; executedAtUtc: string; reason: string; executedBy: string; refundMethod: string; reference: string | null; refundMinor: number }> }
 export type InventoryReport = { generatedAtUtc: string; currency: string; medicineCount: number; batchCount: number; totalUnitsOnHand: number; inventoryCostMinor: number; potentialRetailMinor: number; potentialMarginMinor: number; expiredCostMinor: number; lowStockItems: Array<{ medicineId: string; medicineName: string; strength: string | null; quantityOnHand: number; reservedQuantity: number; availableQuantity: number; reorderLevel: number }>; expiryRiskItems: Array<{ batchId: string; medicineName: string; batchNumber: string; expiryDate: string; quantityOnHand: number; costValueMinor: number; retailValueMinor: number; isExpired: boolean }> }
 export type AuditEntrySummary = { id: string; actorUserId: string | null; actorName: string; action: string; entityType: string; entityId: string; reason: string | null; occurredAtUtc: string }
+export type BackupSummary = { id: string; fileName: string; sizeBytes: number; sha256: string; createdAtUtc: string; lastVerifiedAtUtc: string | null; integrityVerified: boolean }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -143,4 +144,11 @@ export const reportsApi = {
 
 export const auditApi = {
   list: (search = '', from = '', to = '') => request<AuditEntrySummary[]>(`/api/audit?${new URLSearchParams({ search, from, to })}`),
+}
+
+export const backupsApi = {
+  list: () => request<BackupSummary[]>('/api/backups'),
+  create: (reason: string) => request<BackupSummary>('/api/backups', { method: 'POST', body: JSON.stringify({ reason }) }),
+  verify: (id: string, reason: string) => request<BackupSummary>(`/api/backups/${encodeURIComponent(id)}/verify`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  downloadUrl: (id: string) => `/api/backups/${encodeURIComponent(id)}/download`,
 }
