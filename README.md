@@ -5,11 +5,9 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Catalogue foundation phase. The solution contains secure cookie authentication,
-role permissions, user administration, and an authorized medicine catalogue with
-categories, search, prescription flags, reorder levels, activation controls, and
-audit events. A local PostgreSQL server and initial-admin bootstrap are still
-required before interactive login can be exercised end to end.
+Inventory foundation phase. The solution contains secure authentication, user
+administration, medicine catalogue management, suppliers, atomic purchase
+receiving, batch and expiry tracking, and an immutable stock ledger.
 
 ## Confirmed deployment model
 
@@ -74,6 +72,14 @@ npm run build
 - `POST /api/catalogue/medicines` (`catalogue.manage` permission required)
 - `PUT /api/catalogue/medicines/{id}` (`catalogue.manage` permission required)
 - `PUT /api/catalogue/medicines/{id}/active` (`catalogue.manage` permission required)
+
+## Inventory endpoints
+
+- `GET /api/suppliers` (`purchases.manage` permission required)
+- `POST /api/suppliers` (`purchases.manage` permission required)
+- `GET /api/purchases` (`purchases.manage` permission required)
+- `POST /api/purchases/receive` (`purchases.manage` permission required)
+- `GET /api/stock/batches` (`stock.view` permission required)
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

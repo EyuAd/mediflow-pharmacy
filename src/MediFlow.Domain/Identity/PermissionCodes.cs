@@ -4,6 +4,7 @@ public static class PermissionCodes
 {
     public const string UsersManage = "users.manage";
     public const string CatalogueManage = "catalogue.manage";
+    public const string PurchasesManage = "purchases.manage";
     public const string StockView = "stock.view";
     public const string StockAdjust = "stock.adjust";
     public const string SalesPrepare = "sales.prepare";
@@ -19,6 +20,7 @@ public static class PermissionCodes
     {
         UsersManage,
         CatalogueManage,
+        PurchasesManage,
         StockView,
         StockAdjust,
         SalesPrepare,
@@ -31,4 +33,3 @@ public static class PermissionCodes
         BackupRestore,
     };
 }
-

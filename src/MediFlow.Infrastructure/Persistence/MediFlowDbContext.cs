@@ -1,6 +1,7 @@
 using MediFlow.Domain.Auditing;
 using MediFlow.Domain.Catalogue;
 using MediFlow.Domain.Identity;
+using MediFlow.Domain.Inventory;
 using Microsoft.EntityFrameworkCore;
 
 namespace MediFlow.Infrastructure.Persistence;
@@ -21,6 +22,16 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<Medicine> Medicines => Set<Medicine>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<Purchase> Purchases => Set<Purchase>();
+
+    public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
+
+    public DbSet<MedicineBatch> MedicineBatches => Set<MedicineBatch>();
+
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
@@ -28,7 +39,56 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         ConfigurePermissions(modelBuilder);
         ConfigureAudit(modelBuilder);
         ConfigureCatalogue(modelBuilder);
+        ConfigureInventory(modelBuilder);
         SeedAuthorization(modelBuilder);
+    }
+
+    private static void ConfigureInventory(ModelBuilder modelBuilder)
+    {
+        var suppliers = modelBuilder.Entity<Supplier>();
+        suppliers.ToTable("suppliers");
+        suppliers.HasKey(item => item.Id);
+        suppliers.Property(item => item.Name).HasMaxLength(160).IsRequired();
+        suppliers.Property(item => item.NormalizedName).HasMaxLength(160).IsRequired();
+        suppliers.Property(item => item.Phone).HasMaxLength(40);
+        suppliers.Property(item => item.Address).HasMaxLength(500);
+        suppliers.HasIndex(item => item.NormalizedName).IsUnique();
+
+        var purchases = modelBuilder.Entity<Purchase>();
+        purchases.ToTable("purchases");
+        purchases.HasKey(item => item.Id);
+        purchases.Property(item => item.InvoiceNumber).HasMaxLength(100);
+        purchases.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        purchases.HasOne(item => item.Supplier).WithMany().HasForeignKey(item => item.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        purchases.HasIndex(item => item.ReceivedAtUtc);
+
+        var batches = modelBuilder.Entity<MedicineBatch>();
+        batches.ToTable("medicine_batches");
+        batches.HasKey(item => item.Id);
+        batches.Property(item => item.BatchNumber).HasMaxLength(100).IsRequired();
+        batches.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        batches.HasOne(item => item.Medicine).WithMany().HasForeignKey(item => item.MedicineId).OnDelete(DeleteBehavior.Restrict);
+        batches.HasIndex(item => item.ExpiryDate);
+        batches.HasIndex(item => new { item.MedicineId, item.BatchNumber });
+
+        var purchaseItems = modelBuilder.Entity<PurchaseItem>();
+        purchaseItems.ToTable("purchase_items");
+        purchaseItems.HasKey(item => item.Id);
+        purchaseItems.Property(item => item.MedicineNameSnapshot).HasMaxLength(160).IsRequired();
+        purchaseItems.Property(item => item.Quantity).HasPrecision(18, 3);
+        purchaseItems.HasOne(item => item.Purchase).WithMany().HasForeignKey(item => item.PurchaseId).OnDelete(DeleteBehavior.Restrict);
+        purchaseItems.HasOne(item => item.Medicine).WithMany().HasForeignKey(item => item.MedicineId).OnDelete(DeleteBehavior.Restrict);
+        purchaseItems.HasOne(item => item.Batch).WithOne().HasForeignKey<PurchaseItem>(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
+
+        var movements = modelBuilder.Entity<StockMovement>();
+        movements.ToTable("stock_movements");
+        movements.HasKey(item => item.Id);
+        movements.Property(item => item.QuantityDelta).HasPrecision(18, 3);
+        movements.Property(item => item.MovementType).HasMaxLength(40).IsRequired();
+        movements.Property(item => item.ReferenceType).HasMaxLength(80).IsRequired();
+        movements.HasOne(item => item.Batch).WithMany().HasForeignKey(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
+        movements.HasIndex(item => new { item.BatchId, item.OccurredAtUtc });
+        movements.HasIndex(item => new { item.ReferenceType, item.ReferenceId });
     }
 
     private static void ConfigureCatalogue(ModelBuilder modelBuilder)

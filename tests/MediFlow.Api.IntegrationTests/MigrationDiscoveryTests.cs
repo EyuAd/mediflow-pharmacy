@@ -14,5 +14,6 @@ public sealed class MigrationDiscoveryTests
         using var dbContext = new MediFlowDbContext(options);
 
         Assert.Contains("20260913090000_CatalogueFoundation", dbContext.Database.GetMigrations());
+        Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_InventoryReceiving", StringComparison.Ordinal));
     }
 }

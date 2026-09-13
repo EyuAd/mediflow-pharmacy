@@ -20,6 +20,6 @@ internal static class SeedIds
         ["audit.view"] = Guid.Parse("a0000000-0000-0000-0000-000000000010"),
         ["backup.create"] = Guid.Parse("a0000000-0000-0000-0000-000000000011"),
         ["backup.restore"] = Guid.Parse("a0000000-0000-0000-0000-000000000012"),
+        ["purchases.manage"] = Guid.Parse("a0000000-0000-0000-0000-000000000013"),
     };
 }
-

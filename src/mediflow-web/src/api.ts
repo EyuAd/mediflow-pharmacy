@@ -27,6 +27,11 @@ export type SaveMedicineInput = {
   dosageForm: string; sellingUnit: string; requiresPrescription: boolean; reorderLevel: number
 }
 
+export type SupplierSummary = { id: string; name: string; phone: string | null; address: string | null; isActive: boolean }
+export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string | null; receivedAtUtc: string; totalCostMinor: number; currency: string; itemCount: number }
+export type BatchStockSummary = { batchId: string; medicineId: string; medicineName: string; strength: string | null; batchNumber: string; expiryDate: string; quantityOnHand: number; sellingPriceMinor: number; currency: string; isExpired: boolean; expiresSoon: boolean }
+export type ReceivePurchaseInput = { supplierId: string; invoiceNumber: string | null; items: Array<{ medicineId: string; batchNumber: string; expiryDate: string; quantity: number; unitCostMinor: number; sellingPriceMinor: number }> }
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: 'include',
@@ -76,4 +81,12 @@ export const catalogueApi = {
     request<MedicineSummary>('/api/catalogue/medicines', { method: 'POST', body: JSON.stringify(input) }),
   setMedicineActive: (id: string, isActive: boolean) =>
     request<void>(`/api/catalogue/medicines/${id}/active`, { method: 'PUT', body: JSON.stringify({ isActive }) }),
+}
+
+export const inventoryApi = {
+  listSuppliers: () => request<SupplierSummary[]>('/api/suppliers'),
+  createSupplier: (input: { name: string; phone: string | null; address: string | null }) => request<SupplierSummary>('/api/suppliers', { method: 'POST', body: JSON.stringify(input) }),
+  listPurchases: () => request<PurchaseSummary[]>('/api/purchases'),
+  receivePurchase: (input: ReceivePurchaseInput) => request<PurchaseSummary>('/api/purchases/receive', { method: 'POST', body: JSON.stringify(input) }),
+  listBatchStock: () => request<BatchStockSummary[]>('/api/stock/batches'),
 }
