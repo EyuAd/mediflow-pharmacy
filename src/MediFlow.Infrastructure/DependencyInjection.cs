@@ -1,7 +1,9 @@
 using MediFlow.Application.Catalogue;
+using MediFlow.Application.Clinical;
 using MediFlow.Application.Identity;
 using MediFlow.Application.Inventory;
 using MediFlow.Infrastructure.Catalogue;
+using MediFlow.Infrastructure.Clinical;
 using MediFlow.Infrastructure.Identity;
 using MediFlow.Infrastructure.Inventory;
 using MediFlow.Infrastructure.Persistence;
@@ -20,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<ICatalogueService, CatalogueService>();
         services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<IClinicalService, ClinicalService>();
         return services;
     }
 }

@@ -31,6 +31,9 @@ export type SupplierSummary = { id: string; name: string; phone: string | null; 
 export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string | null; receivedAtUtc: string; totalCostMinor: number; currency: string; itemCount: number }
 export type BatchStockSummary = { batchId: string; medicineId: string; medicineName: string; strength: string | null; batchNumber: string; expiryDate: string; quantityOnHand: number; sellingPriceMinor: number; currency: string; isExpired: boolean; expiresSoon: boolean }
 export type ReceivePurchaseInput = { supplierId: string; invoiceNumber: string | null; items: Array<{ medicineId: string; batchNumber: string; expiryDate: string; quantity: number; unitCostMinor: number; sellingPriceMinor: number }> }
+export type PatientSummary = { id: string; fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null; createdAtUtc: string }
+export type PrescriptionSummary = { id: string; patientId: string | null; patientName: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; createdAtUtc: string; itemCount: number }
+export type CreatePrescriptionInput = { patientId: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; notes: string | null; items: Array<{ medicineId: string; dosage: string | null; frequency: string | null; duration: string | null; instructions: string | null }> }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -89,4 +92,11 @@ export const inventoryApi = {
   listPurchases: () => request<PurchaseSummary[]>('/api/purchases'),
   receivePurchase: (input: ReceivePurchaseInput) => request<PurchaseSummary>('/api/purchases/receive', { method: 'POST', body: JSON.stringify(input) }),
   listBatchStock: () => request<BatchStockSummary[]>('/api/stock/batches'),
+}
+
+export const clinicalApi = {
+  listPatients: (search = '') => request<PatientSummary[]>(`/api/patients?${new URLSearchParams({ search })}`),
+  createPatient: (input: { fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null }) => request<PatientSummary>('/api/patients', { method: 'POST', body: JSON.stringify(input) }),
+  listPrescriptions: () => request<PrescriptionSummary[]>('/api/prescriptions'),
+  createPrescription: (input: CreatePrescriptionInput) => request('/api/prescriptions', { method: 'POST', body: JSON.stringify(input) }),
 }

@@ -5,6 +5,8 @@ public static class PermissionCodes
     public const string UsersManage = "users.manage";
     public const string CatalogueManage = "catalogue.manage";
     public const string PurchasesManage = "purchases.manage";
+    public const string PatientsManage = "patients.manage";
+    public const string PrescriptionsManage = "prescriptions.manage";
     public const string StockView = "stock.view";
     public const string StockAdjust = "stock.adjust";
     public const string SalesPrepare = "sales.prepare";
@@ -21,6 +23,8 @@ public static class PermissionCodes
         UsersManage,
         CatalogueManage,
         PurchasesManage,
+        PatientsManage,
+        PrescriptionsManage,
         StockView,
         StockAdjust,
         SalesPrepare,

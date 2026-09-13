@@ -15,5 +15,6 @@ public sealed class MigrationDiscoveryTests
 
         Assert.Contains("20260913090000_CatalogueFoundation", dbContext.Database.GetMigrations());
         Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_InventoryReceiving", StringComparison.Ordinal));
+        Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_ClinicalRecords", StringComparison.Ordinal));
     }
 }

@@ -1,5 +1,6 @@
 using MediFlow.Domain.Auditing;
 using MediFlow.Domain.Catalogue;
+using MediFlow.Domain.Clinical;
 using MediFlow.Domain.Identity;
 using MediFlow.Domain.Inventory;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,12 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
+    public DbSet<Patient> Patients => Set<Patient>();
+
+    public DbSet<Prescription> Prescriptions => Set<Prescription>();
+
+    public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
@@ -40,7 +47,43 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         ConfigureAudit(modelBuilder);
         ConfigureCatalogue(modelBuilder);
         ConfigureInventory(modelBuilder);
+        ConfigureClinical(modelBuilder);
         SeedAuthorization(modelBuilder);
+    }
+
+    private static void ConfigureClinical(ModelBuilder modelBuilder)
+    {
+        var patients = modelBuilder.Entity<Patient>();
+        patients.ToTable("patients");
+        patients.HasKey(item => item.Id);
+        patients.Property(item => item.FullName).HasMaxLength(160);
+        patients.Property(item => item.Phone).HasMaxLength(40);
+        patients.Property(item => item.Sex).HasMaxLength(20);
+        patients.HasIndex(item => item.FullName);
+        patients.HasIndex(item => item.Phone);
+
+        var prescriptions = modelBuilder.Entity<Prescription>();
+        prescriptions.ToTable("prescriptions");
+        prescriptions.HasKey(item => item.Id);
+        prescriptions.Property(item => item.PrescriptionNumber).HasMaxLength(100);
+        prescriptions.Property(item => item.PrescriberName).HasMaxLength(160);
+        prescriptions.Property(item => item.Institution).HasMaxLength(200);
+        prescriptions.Property(item => item.Notes).HasMaxLength(2000);
+        prescriptions.HasOne(item => item.Patient).WithMany().HasForeignKey(item => item.PatientId).OnDelete(DeleteBehavior.Restrict);
+        prescriptions.HasIndex(item => item.CreatedAtUtc);
+        prescriptions.HasIndex(item => item.PrescriptionNumber);
+
+        var prescriptionItems = modelBuilder.Entity<PrescriptionItem>();
+        prescriptionItems.ToTable("prescription_items");
+        prescriptionItems.HasKey(item => item.Id);
+        prescriptionItems.Property(item => item.MedicineNameSnapshot).HasMaxLength(160).IsRequired();
+        prescriptionItems.Property(item => item.Dosage).HasMaxLength(200);
+        prescriptionItems.Property(item => item.Frequency).HasMaxLength(200);
+        prescriptionItems.Property(item => item.Duration).HasMaxLength(200);
+        prescriptionItems.Property(item => item.Instructions).HasMaxLength(1000);
+        prescriptionItems.HasOne(item => item.Prescription).WithMany().HasForeignKey(item => item.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
+        prescriptionItems.HasOne(item => item.Medicine).WithMany().HasForeignKey(item => item.MedicineId).OnDelete(DeleteBehavior.Restrict);
+        prescriptionItems.HasIndex(item => item.PrescriptionId);
     }
 
     private static void ConfigureInventory(ModelBuilder modelBuilder)
@@ -177,6 +220,8 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         var pharmacistPermissions = new[]
         {
             PermissionCodes.StockView,
+            PermissionCodes.PatientsManage,
+            PermissionCodes.PrescriptionsManage,
             PermissionCodes.SalesPrepare,
             PermissionCodes.SalesSubmit,
             PermissionCodes.PrescriptionOverride,

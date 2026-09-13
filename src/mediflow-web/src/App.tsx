@@ -6,8 +6,9 @@ import { UserManagement } from './UserManagement'
 import { Catalogue } from './Catalogue'
 import { Purchasing } from './Purchasing'
 import { StockView } from './StockView'
+import { ClinicalRecords } from './ClinicalRecords'
 
-type WorkspaceView = 'overview' | 'catalogue' | 'stock' | 'purchases' | 'users'
+type WorkspaceView = 'overview' | 'catalogue' | 'stock' | 'purchases' | 'clinical' | 'users'
 
 function App() {
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
@@ -30,6 +31,7 @@ function App() {
   const canViewCatalogue = user.permissions.includes('stock.view')
   const canManageCatalogue = user.permissions.includes('catalogue.manage')
   const canManagePurchases = user.permissions.includes('purchases.manage')
+  const canManageClinical = user.permissions.includes('patients.manage') && user.permissions.includes('prescriptions.manage')
   return (
     <div className="application-shell">
       <aside>
@@ -39,6 +41,7 @@ function App() {
           {canViewCatalogue && <button className={view === 'catalogue' ? 'selected' : ''} onClick={() => setView('catalogue')} type="button">Medicines</button>}
           {canViewCatalogue && <button className={view === 'stock' ? 'selected' : ''} onClick={() => setView('stock')} type="button">Stock</button>}
           {canManagePurchases && <button className={view === 'purchases' ? 'selected' : ''} onClick={() => setView('purchases')} type="button">Purchases</button>}
+          {canManageClinical && <button className={view === 'clinical' ? 'selected' : ''} onClick={() => setView('clinical')} type="button">Patients & prescriptions</button>}
           {canManageUsers && <button className={view === 'users' ? 'selected' : ''} onClick={() => setView('users')} type="button">Users</button>}
         </nav>
         <div className="account-card">
@@ -55,6 +58,7 @@ function App() {
         {view === 'catalogue' && canViewCatalogue && <Catalogue canManage={canManageCatalogue} />}
         {view === 'stock' && canViewCatalogue && <StockView />}
         {view === 'purchases' && canManagePurchases && <Purchasing />}
+        {view === 'clinical' && canManageClinical && <ClinicalRecords />}
         {view === 'users' && canManageUsers && <div id="users"><UserManagement /></div>}
       </main>
     </div>

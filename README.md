@@ -5,9 +5,10 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Inventory foundation phase. The solution contains secure authentication, user
-administration, medicine catalogue management, suppliers, atomic purchase
-receiving, batch and expiry tracking, and an immutable stock ledger.
+Clinical-records foundation phase. The solution contains secure authentication,
+catalogue and inventory management, atomic purchase receiving, batch stock, and
+privacy-aware optional patient and prescription capture for administrators and
+pharmacists.
 
 ## Confirmed deployment model
 
@@ -80,6 +81,14 @@ npm run build
 - `GET /api/purchases` (`purchases.manage` permission required)
 - `POST /api/purchases/receive` (`purchases.manage` permission required)
 - `GET /api/stock/batches` (`stock.view` permission required)
+
+## Clinical endpoints
+
+- `GET /api/patients` (`patients.manage` permission required)
+- `POST /api/patients` (`patients.manage` permission required)
+- `GET /api/prescriptions` (`prescriptions.manage` permission required)
+- `GET /api/prescriptions/{id}` (`prescriptions.manage` permission required)
+- `POST /api/prescriptions` (`prescriptions.manage` permission required)
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.
