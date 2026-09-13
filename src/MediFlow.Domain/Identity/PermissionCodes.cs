@@ -13,6 +13,8 @@ public static class PermissionCodes
     public const string SalesSubmit = "sales.submit";
     public const string PrescriptionOverride = "prescriptions.override_warning";
     public const string PaymentsReceive = "payments.receive";
+    public const string ReturnsApprove = "returns.approve";
+    public const string ReturnsExecute = "returns.execute";
     public const string ReportsFinancialView = "reports.financial.view";
     public const string AuditView = "audit.view";
     public const string BackupCreate = "backup.create";
@@ -31,6 +33,8 @@ public static class PermissionCodes
         SalesSubmit,
         PrescriptionOverride,
         PaymentsReceive,
+        ReturnsApprove,
+        ReturnsExecute,
         ReportsFinancialView,
         AuditView,
         BackupCreate,

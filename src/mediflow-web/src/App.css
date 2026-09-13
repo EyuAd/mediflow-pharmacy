@@ -128,6 +128,16 @@ th { color: #6d8179; font-size: .72rem; letter-spacing: .07em; text-transform: u
 .adjustment-form p { margin: .3rem 0 0; }
 .positive-quantity { color: #147a5b; }
 .negative-quantity { color: #a23232; }
+.returns-section { margin-top: 1.5rem; }
+.returns-section > h3 { color: #193a30; margin-bottom: .25rem; }
+.return-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); }
+.return-card { background: #fff; border: 1px solid #dce7e2; border-radius: .85rem; display: grid; gap: 1rem; padding: 1rem; }
+.return-card-header { align-items: start; display: flex; justify-content: space-between; }
+.return-card-header div { display: grid; }
+.return-card small, .return-line small { color: #71857e; display: block; font-weight: 500; margin-top: .2rem; }
+.return-line { align-items: center; border-top: 1px solid #e6eeeb; display: grid; grid-template-columns: 1fr 7rem; padding-top: .7rem; }
+.return-card ul { margin: 0; padding-left: 1.2rem; }
+.refund-fields { display: grid; gap: .7rem; grid-template-columns: 1fr 1fr; }
 .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 @media (max-width: 58rem) { .login-layout { grid-template-columns: 1fr; } .brand-panel { padding: 3rem 2rem; } .application-shell { grid-template-columns: 1fr; } aside { min-height: auto; } .account-card { margin-top: 1rem; } .user-form { grid-template-columns: 1fr 1fr; } .medicine-form { grid-template-columns: 1fr 1fr; } .compact-card { grid-template-columns: 1fr; } }
 @media (max-width: 76rem) { .purchase-line { grid-template-columns: auto 1fr 1fr; } }

@@ -3,6 +3,7 @@ using MediFlow.Domain.Catalogue;
 using MediFlow.Domain.Clinical;
 using MediFlow.Domain.Identity;
 using MediFlow.Domain.Inventory;
+using MediFlow.Domain.Returns;
 using MediFlow.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,6 +53,11 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    public DbSet<SaleReturn> SaleReturns => Set<SaleReturn>();
+    public DbSet<ReturnItem> ReturnItems => Set<ReturnItem>();
+    public DbSet<ReturnAllocation> ReturnAllocations => Set<ReturnAllocation>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
@@ -62,7 +68,39 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         ConfigureInventory(modelBuilder);
         ConfigureClinical(modelBuilder);
         ConfigureSales(modelBuilder);
+        ConfigureReturns(modelBuilder);
         SeedAuthorization(modelBuilder);
+    }
+
+    private static void ConfigureReturns(ModelBuilder modelBuilder)
+    {
+        var returns = modelBuilder.Entity<SaleReturn>();
+        returns.ToTable("sale_returns"); returns.HasKey(item => item.Id);
+        returns.Property(item => item.Status).HasMaxLength(24).IsRequired(); returns.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
+        returns.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        returns.HasOne<Sale>().WithMany().HasForeignKey(item => item.SaleId).OnDelete(DeleteBehavior.Restrict);
+        returns.HasOne<User>().WithMany().HasForeignKey(item => item.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+        returns.HasOne<User>().WithMany().HasForeignKey(item => item.ExecutedByUserId).OnDelete(DeleteBehavior.Restrict);
+        returns.HasIndex(item => new { item.Status, item.ApprovedAtUtc }); returns.HasIndex(item => item.CompletionKey).IsUnique();
+
+        var items = modelBuilder.Entity<ReturnItem>();
+        items.ToTable("return_items"); items.HasKey(item => item.Id); items.Property(item => item.Quantity).HasPrecision(18, 3);
+        items.HasOne<SaleReturn>().WithMany().HasForeignKey(item => item.ReturnId).OnDelete(DeleteBehavior.Restrict);
+        items.HasOne<SaleItem>().WithMany().HasForeignKey(item => item.SaleItemId).OnDelete(DeleteBehavior.Restrict);
+        items.HasIndex(item => item.SaleItemId);
+
+        var allocations = modelBuilder.Entity<ReturnAllocation>();
+        allocations.ToTable("return_allocations"); allocations.HasKey(item => item.Id); allocations.Property(item => item.Quantity).HasPrecision(18, 3);
+        allocations.HasOne<ReturnItem>().WithMany().HasForeignKey(item => item.ReturnItemId).OnDelete(DeleteBehavior.Restrict);
+        allocations.HasOne<MedicineBatch>().WithMany().HasForeignKey(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
+        allocations.HasIndex(item => item.BatchId);
+
+        var refunds = modelBuilder.Entity<Refund>();
+        refunds.ToTable("refunds"); refunds.HasKey(item => item.Id); refunds.Property(item => item.Method).HasMaxLength(40).IsRequired();
+        refunds.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired(); refunds.Property(item => item.Reference).HasMaxLength(120);
+        refunds.HasOne<SaleReturn>().WithMany().HasForeignKey(item => item.ReturnId).OnDelete(DeleteBehavior.Restrict);
+        refunds.HasOne<User>().WithMany().HasForeignKey(item => item.ExecutedByUserId).OnDelete(DeleteBehavior.Restrict);
+        refunds.HasIndex(item => item.ReturnId).IsUnique();
     }
 
     private static void ConfigureSales(ModelBuilder modelBuilder)
@@ -308,6 +346,7 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         {
             PermissionCodes.StockView,
             PermissionCodes.PaymentsReceive,
+            PermissionCodes.ReturnsExecute,
         };
 
         var mappings = adminPermissions.Select(code => new { RoleId = SeedIds.AdminRole, PermissionId = SeedIds.Permissions[code] })

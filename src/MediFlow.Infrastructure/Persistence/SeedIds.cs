@@ -23,5 +23,7 @@ internal static class SeedIds
         ["purchases.manage"] = Guid.Parse("a0000000-0000-0000-0000-000000000013"),
         ["patients.manage"] = Guid.Parse("a0000000-0000-0000-0000-000000000014"),
         ["prescriptions.manage"] = Guid.Parse("a0000000-0000-0000-0000-000000000015"),
+        ["returns.approve"] = Guid.Parse("a0000000-0000-0000-0000-000000000016"),
+        ["returns.execute"] = Guid.Parse("a0000000-0000-0000-0000-000000000017"),
     };
 }

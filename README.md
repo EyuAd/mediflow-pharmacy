@@ -10,7 +10,7 @@ catalogue and inventory management, atomic purchase receiving, batch stock,
 privacy-aware optional clinical records, and sale submission with FEFO stock
 reservations, audited prescription-warning overrides, atomic split-payment
 completion, stock deduction, print-ready numbered receipts, and an append-only
-administrator stock-adjustment ledger.
+administrator stock-adjustment ledger, and a two-role sale-return workflow.
 
 ## Confirmed deployment model
 
@@ -106,6 +106,17 @@ npm run build
 Submitting a draft reserves unexpired stock in earliest-expiry-first order inside
 a serializable database transaction. Completing payment creates immutable payment
 and stock-ledger entries and a unique receipt number in that same transaction.
+
+## Return endpoints
+
+- `GET /api/returns/eligible-sales` (`returns.approve` permission required)
+- `POST /api/returns/approve` (`returns.approve` permission required)
+- `GET /api/returns/approved` (`returns.execute` permission required)
+- `POST /api/returns/{id}/execute` (`returns.execute` permission required)
+
+Administrators approve return quantities and reasons. Cashiers execute the refund;
+MediFlow then restores the exact original batches using compensating stock-ledger
+entries. Repeated or concurrent returns cannot exceed the original sold quantity.
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

@@ -40,6 +40,9 @@ export type SaleItemSummary = { id: string; medicineId: string; medicineName: st
 export type SaleSummary = { id: string; status: string; pharmacistUserId: string; pharmacistName: string; patientId: string | null; patientName: string | null; prescriptionId: string | null; createdAtUtc: string; submittedAtUtc: string | null; totalMinor: number; currency: string; items: SaleItemSummary[] }
 export type PaymentSummary = { method: string; amountMinor: number; currency: string; reference: string | null; receivedAtUtc: string }
 export type ReceiptDetails = { receiptNumber: string; completedAtUtc: string; cashierName: string; sale: SaleSummary; payments: PaymentSummary[] }
+export type ReturnableItemSummary = { saleItemId: string; medicineName: string; soldQuantity: number; returnableQuantity: number; lineTotalMinor: number }
+export type ReturnableSaleSummary = { saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; totalMinor: number; currency: string; items: ReturnableItemSummary[] }
+export type SaleReturnSummary = { id: string; saleId: string; receiptNumber: string; status: string; reason: string; refundTotalMinor: number; currency: string; approvedBy: string; approvedAtUtc: string; executedBy: string | null; executedAtUtc: string | null; items: Array<{ saleItemId: string; medicineName: string; quantity: number; refundMinor: number }> }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -121,4 +124,11 @@ export const salesApi = {
   completePayment: (id: string, input: { idempotencyKey: string; payments: Array<{ method: string; amountMinor: number; reference: string | null }> }) =>
     request<ReceiptDetails>(`/api/sales/${id}/complete-payment`, { method: 'POST', body: JSON.stringify(input) }),
   getReceipt: (id: string) => request<ReceiptDetails>(`/api/sales/${id}/receipt`),
+}
+
+export const returnsApi = {
+  listEligibleSales: () => request<ReturnableSaleSummary[]>('/api/returns/eligible-sales'),
+  approve: (input: { saleId: string; reason: string; items: Array<{ saleItemId: string; quantity: number }> }) => request<SaleReturnSummary>('/api/returns/approve', { method: 'POST', body: JSON.stringify(input) }),
+  listApproved: () => request<SaleReturnSummary[]>('/api/returns/approved'),
+  execute: (id: string, input: { idempotencyKey: string; refundMethod: string; reference: string | null }) => request<SaleReturnSummary>(`/api/returns/${id}/execute`, { method: 'POST', body: JSON.stringify(input) }),
 }
