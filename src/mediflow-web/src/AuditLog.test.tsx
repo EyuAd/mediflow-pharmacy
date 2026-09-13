@@ -10,5 +10,6 @@ describe('Audit log', () => {
 
     expect(screen.getByPlaceholderText('Action, person, entity or reason')).toBeInTheDocument()
     expect(await screen.findByText('No audit events match these filters.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
   })
 })

@@ -18,5 +18,7 @@ describe('Financial reports', () => {
     expect(screen.getByText('Gross sales')).toBeInTheDocument()
     expect(screen.getByText('Estimated gross profit')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print report' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
+    expect(screen.getByLabelText('CSV report')).toHaveValue('financial-summary')
   })
 })

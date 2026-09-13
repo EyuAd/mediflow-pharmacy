@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { reportsApi, type FinancialReport, type InventoryReport } from './api'
+import { downloadCsv, type CsvValue } from './csv'
 
 const today = () => { const value = new Date(); value.setMinutes(value.getMinutes() - value.getTimezoneOffset()); return value.toISOString().slice(0, 10) }
 const methodLabels: Record<string, string> = { Cash: 'Cash', Card: 'Card', BankTransfer: 'Bank transfer', MobilePayment: 'Mobile payment', CustomerCredit: 'Customer credit' }
+type ExportKind = 'financial-summary' | 'payment-methods' | 'daily-totals' | 'completed-sales' | 'returns' | 'inventory-summary' | 'low-stock' | 'expiry-risk'
 
 export function FinancialReports() {
   const [from, setFrom] = useState(today())
@@ -11,6 +13,7 @@ export function FinancialReports() {
   const [inventory, setInventory] = useState<InventoryReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [exportKind, setExportKind] = useState<ExportKind>('financial-summary')
   const load = useCallback(async () => {
     setLoading(true); setError('')
     try { const [financial, operational] = await Promise.all([reportsApi.financial(from, to), reportsApi.inventory()]); setReport(financial); setInventory(operational) }
@@ -21,9 +24,43 @@ export function FinancialReports() {
   const money = (minor: number) => `${(minor / 100).toFixed(2)} ${report?.currency || 'ETB'}`
 
   function applyDates(event: FormEvent) { event.preventDefault(); void load() }
+  function exportCsv() {
+    if (!report) return
+    const amount = (minor: number) => (minor / 100).toFixed(2)
+    let headers: string[] = []
+    let rows: CsvValue[][] = []
+    let name = exportKind
+    if (exportKind === 'financial-summary') {
+      headers = ['Metric', 'Value', 'Unit']
+      rows = [['Period from', report.from, 'date'], ['Period to', report.to, 'date'], ['Completed sales', report.saleCount, 'count'], ['Gross sales', amount(report.grossSalesMinor), report.currency], ['Returns', amount(report.returnsMinor), report.currency], ['Net revenue', amount(report.netRevenueMinor), report.currency], ['Cash collected', amount(report.cashCollectedMinor), report.currency], ['Outstanding credit', amount(report.outstandingCreditMinor), report.currency], ['Estimated cost', amount(report.estimatedCostMinor), report.currency], ['Estimated gross profit', amount(report.estimatedGrossProfitMinor), report.currency]]
+    } else if (exportKind === 'payment-methods') {
+      headers = ['Method', `Received (${report.currency})`, `Refunded (${report.currency})`, `Net collected (${report.currency})`]
+      rows = report.paymentMethods.map((item) => [methodLabels[item.method] || item.method, amount(item.receivedMinor), amount(item.refundedMinor), amount(item.netCollectedMinor)])
+    } else if (exportKind === 'daily-totals') {
+      headers = ['Date', 'Completed sales', `Gross sales (${report.currency})`, `Returns (${report.currency})`, `Net revenue (${report.currency})`]
+      rows = report.dailyTotals.map((item) => [item.date, item.saleCount, amount(item.grossSalesMinor), amount(item.returnsMinor), amount(item.netRevenueMinor)])
+    } else if (exportKind === 'completed-sales') {
+      headers = ['Receipt', 'Completed at', 'Customer', 'Cashier', `Gross (${report.currency})`, `Returns (${report.currency})`, `Net (${report.currency})`, `Estimated cost (${report.currency})`, `Estimated profit (${report.currency})`]
+      rows = report.sales.map((item) => [item.receiptNumber, item.completedAtUtc, item.patientName || 'Walk-in', item.cashierName, amount(item.grossMinor), amount(item.returnsMinor), amount(item.netMinor), amount(item.estimatedCostMinor), amount(item.estimatedProfitMinor)])
+    } else if (exportKind === 'returns') {
+      headers = ['Receipt', 'Executed at', 'Reason', 'Cashier', 'Refund method', 'Reference', `Refund (${report.currency})`]
+      rows = report.returns.map((item) => [item.receiptNumber, item.executedAtUtc, item.reason, item.executedBy, methodLabels[item.refundMethod] || item.refundMethod, item.reference, amount(item.refundMinor)])
+    } else if (inventory && exportKind === 'inventory-summary') {
+      headers = ['Metric', 'Value', 'Unit']
+      rows = [['Generated at', inventory.generatedAtUtc, 'UTC'], ['Medicines', inventory.medicineCount, 'count'], ['Stocked batches', inventory.batchCount, 'count'], ['Units on hand', inventory.totalUnitsOnHand, 'units'], ['Inventory cost', amount(inventory.inventoryCostMinor), inventory.currency], ['Potential retail', amount(inventory.potentialRetailMinor), inventory.currency], ['Potential margin', amount(inventory.potentialMarginMinor), inventory.currency], ['Expired stock cost', amount(inventory.expiredCostMinor), inventory.currency]]
+    } else if (inventory && exportKind === 'low-stock') {
+      headers = ['Medicine', 'Strength', 'On hand', 'Reserved', 'Available', 'Reorder level']
+      rows = inventory.lowStockItems.map((item) => [item.medicineName, item.strength, item.quantityOnHand, item.reservedQuantity, item.availableQuantity, item.reorderLevel])
+    } else if (inventory && exportKind === 'expiry-risk') {
+      headers = ['Medicine', 'Batch', 'Expiry date', 'On hand', `Cost value (${inventory.currency})`, `Retail value (${inventory.currency})`, 'Expired']
+      rows = inventory.expiryRiskItems.map((item) => [item.medicineName, item.batchNumber, item.expiryDate, item.quantityOnHand, amount(item.costValueMinor), amount(item.retailValueMinor), item.isExpired])
+    }
+    downloadCsv(`mediflow-${name}-${exportKind.startsWith('inventory') || exportKind === 'low-stock' || exportKind === 'expiry-risk' ? today() : `${report.from}-to-${report.to}`}.csv`, headers, rows)
+  }
   return <section className="financial-report" aria-labelledby="reports-title">
     <div className="section-heading no-print"><div><p className="eyebrow">Administration</p><h2 id="reports-title">Financial reports</h2></div><button className="secondary-button" disabled={!report} type="button" onClick={() => window.print()}>Print report</button></div>
     <form className="report-filters no-print" onSubmit={applyDates}><label>From<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label>To<input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label><button className="primary-button compact" type="submit">Apply dates</button></form>
+    <div className="csv-toolbar no-print"><label>CSV report<select value={exportKind} onChange={(event) => setExportKind(event.target.value as ExportKind)}><option value="financial-summary">Financial summary</option><option value="payment-methods">Collections by method</option><option value="daily-totals">Daily totals</option><option value="completed-sales">Completed sales detail</option><option value="returns">Executed returns detail</option><option value="inventory-summary">Inventory summary</option><option value="low-stock">Low-stock medicines</option><option value="expiry-risk">Expiry risk</option></select></label><button className="secondary-button" disabled={!report || (!inventory && ['inventory-summary', 'low-stock', 'expiry-risk'].includes(exportKind))} onClick={exportCsv} type="button">Download CSV</button><small>Excel-compatible UTF-8 export</small></div>
     {error && <p className="error" role="alert">{error}</p>}{loading && <p className="table-message">Calculating report…</p>}
     {report && !loading && <div className="report-print-area">
       <header className="report-print-header"><p className="eyebrow">MediFlow Pharmacy</p><h2>Financial summary</h2><p>{report.from} through {report.to} · Generated {new Date().toLocaleString()}</p></header>

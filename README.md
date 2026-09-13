@@ -15,6 +15,8 @@ The administrator financial dashboard reconciles completed sales, refunds,
 collections, customer credit, batch costs, and estimated gross profit.
 Operational reporting adds inventory valuation, potential margin, low-stock and
 90-day expiry risk, while the protected audit viewer provides traceability.
+Every financial, operational, and audit report table can be downloaded as an
+Excel-compatible UTF-8 CSV file while fully offline.
 Administrators can create, download, and restore-readiness verify local PostgreSQL
 backups; recovery itself uses a guarded offline Windows procedure.
 
