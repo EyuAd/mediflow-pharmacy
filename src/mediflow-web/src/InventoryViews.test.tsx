@@ -5,7 +5,10 @@ import { StockView } from './StockView'
 
 describe('Inventory views', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }),
+    )
   })
 
   it('shows an empty stock state', async () => {
@@ -22,6 +25,6 @@ describe('Inventory views', () => {
   it('shows adjustment controls only when authorized', () => {
     render(<StockView canAdjust />)
 
-    expect(screen.getByRole('heading', { name: 'Record stock adjustment' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Record a stock adjustment' })).toBeInTheDocument()
   })
 })

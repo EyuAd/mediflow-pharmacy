@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuditLog } from './AuditLog'
 
 describe('Audit log', () => {
-  beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] })))
+  beforeEach(() =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }),
+    ),
+  )
 
   it('shows protected history filters and empty state', async () => {
     render(<AuditLog />)

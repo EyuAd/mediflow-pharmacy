@@ -61,10 +61,15 @@ dotnet test --no-build
 
 cd src/mediflow-web
 npm install
+npm run format:check
 npm run lint
 npm run test
 npm run build
 ```
+
+Frontend source uses two-space indentation and the checked-in Prettier settings.
+Run `npm run format` from `src/mediflow-web` after editing frontend files. Interface
+copy uses sentence case, clear action labels, and singular/plural counts.
 
 ## Identity endpoints
 

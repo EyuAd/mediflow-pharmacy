@@ -14,39 +14,300 @@ export type UserSummary = {
   isActive: boolean
 }
 
-export type CategorySummary = { id: string; name: string; description: string | null; isActive: boolean }
+export type CategorySummary = {
+  id: string
+  name: string
+  description: string | null
+  isActive: boolean
+}
 
 export type MedicineSummary = {
-  id: string; categoryId: string; categoryName: string; name: string; genericName: string | null
-  strength: string | null; dosageForm: string; sellingUnit: string; requiresPrescription: boolean
-  reorderLevel: number; isActive: boolean
+  id: string
+  categoryId: string
+  categoryName: string
+  name: string
+  genericName: string | null
+  strength: string | null
+  dosageForm: string
+  sellingUnit: string
+  requiresPrescription: boolean
+  reorderLevel: number
+  isActive: boolean
 }
 
 export type SaveMedicineInput = {
-  categoryId: string; name: string; genericName: string | null; strength: string | null
-  dosageForm: string; sellingUnit: string; requiresPrescription: boolean; reorderLevel: number
+  categoryId: string
+  name: string
+  genericName: string | null
+  strength: string | null
+  dosageForm: string
+  sellingUnit: string
+  requiresPrescription: boolean
+  reorderLevel: number
 }
 
-export type SupplierSummary = { id: string; name: string; phone: string | null; address: string | null; isActive: boolean }
-export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string | null; receivedAtUtc: string; totalCostMinor: number; currency: string; itemCount: number }
-export type BatchStockSummary = { batchId: string; medicineId: string; medicineName: string; strength: string | null; batchNumber: string; expiryDate: string; quantityOnHand: number; sellingPriceMinor: number; currency: string; isExpired: boolean; expiresSoon: boolean }
-export type StockAdjustmentSummary = { id: string; batchId: string; medicineName: string; batchNumber: string; quantityDelta: number; reason: string; actorName: string; occurredAtUtc: string }
-export type ReceivePurchaseInput = { supplierId: string; invoiceNumber: string | null; items: Array<{ medicineId: string; batchNumber: string; expiryDate: string; quantity: number; unitCostMinor: number; sellingPriceMinor: number }> }
-export type PatientSummary = { id: string; fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null; createdAtUtc: string }
-export type PrescriptionSummary = { id: string; patientId: string | null; patientName: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; createdAtUtc: string; itemCount: number }
-export type PrescriptionDetails = { prescription: PrescriptionSummary; notes: string | null; items: Array<{ id: string; medicineId: string; medicineName: string; dosage: string | null; frequency: string | null; duration: string | null; instructions: string | null; requiresPrescription: boolean }> }
-export type CreatePrescriptionInput = { patientId: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; notes: string | null; items: Array<{ medicineId: string; dosage: string | null; frequency: string | null; duration: string | null; instructions: string | null }> }
-export type SaleItemSummary = { id: string; medicineId: string; medicineName: string; quantity: number; lineTotalMinor: number }
-export type SaleSummary = { id: string; status: string; pharmacistUserId: string; pharmacistName: string; patientId: string | null; patientName: string | null; prescriptionId: string | null; createdAtUtc: string; submittedAtUtc: string | null; totalMinor: number; currency: string; items: SaleItemSummary[] }
-export type PaymentSummary = { method: string; amountMinor: number; currency: string; reference: string | null; receivedAtUtc: string }
-export type ReceiptDetails = { receiptNumber: string; completedAtUtc: string; cashierName: string; sale: SaleSummary; payments: PaymentSummary[] }
-export type ReturnableItemSummary = { saleItemId: string; medicineName: string; soldQuantity: number; returnableQuantity: number; lineTotalMinor: number }
-export type ReturnableSaleSummary = { saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; totalMinor: number; currency: string; items: ReturnableItemSummary[] }
-export type SaleReturnSummary = { id: string; saleId: string; receiptNumber: string; status: string; reason: string; refundTotalMinor: number; currency: string; approvedBy: string; approvedAtUtc: string; executedBy: string | null; executedAtUtc: string | null; items: Array<{ saleItemId: string; medicineName: string; quantity: number; refundMinor: number }> }
-export type FinancialReport = { from: string; to: string; currency: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number; cashCollectedMinor: number; outstandingCreditMinor: number; estimatedCostMinor: number; estimatedGrossProfitMinor: number; paymentMethods: Array<{ method: string; receivedMinor: number; refundedMinor: number; netCollectedMinor: number }>; dailyTotals: Array<{ date: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number }>; sales: Array<{ saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; cashierName: string; grossMinor: number; returnsMinor: number; netMinor: number; estimatedCostMinor: number; estimatedProfitMinor: number }>; returns: Array<{ returnId: string; receiptNumber: string; executedAtUtc: string; reason: string; executedBy: string; refundMethod: string; reference: string | null; refundMinor: number }> }
-export type InventoryReport = { generatedAtUtc: string; currency: string; medicineCount: number; batchCount: number; totalUnitsOnHand: number; inventoryCostMinor: number; potentialRetailMinor: number; potentialMarginMinor: number; expiredCostMinor: number; lowStockItems: Array<{ medicineId: string; medicineName: string; strength: string | null; quantityOnHand: number; reservedQuantity: number; availableQuantity: number; reorderLevel: number }>; expiryRiskItems: Array<{ batchId: string; medicineName: string; batchNumber: string; expiryDate: string; quantityOnHand: number; costValueMinor: number; retailValueMinor: number; isExpired: boolean }> }
-export type AuditEntrySummary = { id: string; actorUserId: string | null; actorName: string; action: string; entityType: string; entityId: string; reason: string | null; occurredAtUtc: string }
-export type BackupSummary = { id: string; fileName: string; sizeBytes: number; sha256: string; createdAtUtc: string; lastVerifiedAtUtc: string | null; integrityVerified: boolean }
+export type SupplierSummary = {
+  id: string
+  name: string
+  phone: string | null
+  address: string | null
+  isActive: boolean
+}
+export type PurchaseSummary = {
+  id: string
+  supplierName: string
+  invoiceNumber: string | null
+  receivedAtUtc: string
+  totalCostMinor: number
+  currency: string
+  itemCount: number
+}
+export type BatchStockSummary = {
+  batchId: string
+  medicineId: string
+  medicineName: string
+  strength: string | null
+  batchNumber: string
+  expiryDate: string
+  quantityOnHand: number
+  sellingPriceMinor: number
+  currency: string
+  isExpired: boolean
+  expiresSoon: boolean
+}
+export type StockAdjustmentSummary = {
+  id: string
+  batchId: string
+  medicineName: string
+  batchNumber: string
+  quantityDelta: number
+  reason: string
+  actorName: string
+  occurredAtUtc: string
+}
+export type ReceivePurchaseInput = {
+  supplierId: string
+  invoiceNumber: string | null
+  items: Array<{
+    medicineId: string
+    batchNumber: string
+    expiryDate: string
+    quantity: number
+    unitCostMinor: number
+    sellingPriceMinor: number
+  }>
+}
+export type PatientSummary = {
+  id: string
+  fullName: string | null
+  phone: string | null
+  sex: string | null
+  dateOfBirth: string | null
+  statedAgeYears: number | null
+  createdAtUtc: string
+}
+export type PrescriptionSummary = {
+  id: string
+  patientId: string | null
+  patientName: string | null
+  prescriptionNumber: string | null
+  prescriptionDate: string | null
+  prescriberName: string | null
+  institution: string | null
+  createdAtUtc: string
+  itemCount: number
+}
+export type PrescriptionDetails = {
+  prescription: PrescriptionSummary
+  notes: string | null
+  items: Array<{
+    id: string
+    medicineId: string
+    medicineName: string
+    dosage: string | null
+    frequency: string | null
+    duration: string | null
+    instructions: string | null
+    requiresPrescription: boolean
+  }>
+}
+export type CreatePrescriptionInput = {
+  patientId: string | null
+  prescriptionNumber: string | null
+  prescriptionDate: string | null
+  prescriberName: string | null
+  institution: string | null
+  notes: string | null
+  items: Array<{
+    medicineId: string
+    dosage: string | null
+    frequency: string | null
+    duration: string | null
+    instructions: string | null
+  }>
+}
+export type SaleItemSummary = {
+  id: string
+  medicineId: string
+  medicineName: string
+  quantity: number
+  lineTotalMinor: number
+}
+export type SaleSummary = {
+  id: string
+  status: string
+  pharmacistUserId: string
+  pharmacistName: string
+  patientId: string | null
+  patientName: string | null
+  prescriptionId: string | null
+  createdAtUtc: string
+  submittedAtUtc: string | null
+  totalMinor: number
+  currency: string
+  items: SaleItemSummary[]
+}
+export type PaymentSummary = {
+  method: string
+  amountMinor: number
+  currency: string
+  reference: string | null
+  receivedAtUtc: string
+}
+export type ReceiptDetails = {
+  receiptNumber: string
+  completedAtUtc: string
+  cashierName: string
+  sale: SaleSummary
+  payments: PaymentSummary[]
+}
+export type ReturnableItemSummary = {
+  saleItemId: string
+  medicineName: string
+  soldQuantity: number
+  returnableQuantity: number
+  lineTotalMinor: number
+}
+export type ReturnableSaleSummary = {
+  saleId: string
+  receiptNumber: string
+  completedAtUtc: string
+  patientName: string | null
+  totalMinor: number
+  currency: string
+  items: ReturnableItemSummary[]
+}
+export type SaleReturnSummary = {
+  id: string
+  saleId: string
+  receiptNumber: string
+  status: string
+  reason: string
+  refundTotalMinor: number
+  currency: string
+  approvedBy: string
+  approvedAtUtc: string
+  executedBy: string | null
+  executedAtUtc: string | null
+  items: Array<{ saleItemId: string; medicineName: string; quantity: number; refundMinor: number }>
+}
+export type FinancialReport = {
+  from: string
+  to: string
+  currency: string
+  saleCount: number
+  grossSalesMinor: number
+  returnsMinor: number
+  netRevenueMinor: number
+  cashCollectedMinor: number
+  outstandingCreditMinor: number
+  estimatedCostMinor: number
+  estimatedGrossProfitMinor: number
+  paymentMethods: Array<{
+    method: string
+    receivedMinor: number
+    refundedMinor: number
+    netCollectedMinor: number
+  }>
+  dailyTotals: Array<{
+    date: string
+    saleCount: number
+    grossSalesMinor: number
+    returnsMinor: number
+    netRevenueMinor: number
+  }>
+  sales: Array<{
+    saleId: string
+    receiptNumber: string
+    completedAtUtc: string
+    patientName: string | null
+    cashierName: string
+    grossMinor: number
+    returnsMinor: number
+    netMinor: number
+    estimatedCostMinor: number
+    estimatedProfitMinor: number
+  }>
+  returns: Array<{
+    returnId: string
+    receiptNumber: string
+    executedAtUtc: string
+    reason: string
+    executedBy: string
+    refundMethod: string
+    reference: string | null
+    refundMinor: number
+  }>
+}
+export type InventoryReport = {
+  generatedAtUtc: string
+  currency: string
+  medicineCount: number
+  batchCount: number
+  totalUnitsOnHand: number
+  inventoryCostMinor: number
+  potentialRetailMinor: number
+  potentialMarginMinor: number
+  expiredCostMinor: number
+  lowStockItems: Array<{
+    medicineId: string
+    medicineName: string
+    strength: string | null
+    quantityOnHand: number
+    reservedQuantity: number
+    availableQuantity: number
+    reorderLevel: number
+  }>
+  expiryRiskItems: Array<{
+    batchId: string
+    medicineName: string
+    batchNumber: string
+    expiryDate: string
+    quantityOnHand: number
+    costValueMinor: number
+    retailValueMinor: number
+    isExpired: boolean
+  }>
+}
+export type AuditEntrySummary = {
+  id: string
+  actorUserId: string | null
+  actorName: string
+  action: string
+  entityType: string
+  entityId: string
+  reason: string | null
+  occurredAtUtc: string
+}
+export type BackupSummary = {
+  id: string
+  fileName: string
+  sizeBytes: number
+  sha256: string
+  createdAtUtc: string
+  lastVerifiedAtUtc: string | null
+  integrityVerified: boolean
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -57,8 +318,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
-    const validationMessage = problem?.errors ? Object.values(problem.errors).flat().join(' ') : null
-    throw new Error(validationMessage ?? problem?.detail ?? problem?.message ?? problem?.title ?? 'Request failed.')
+    const validationMessage = problem?.errors
+      ? Object.values(problem.errors).flat().join(' ')
+      : null
+    throw new Error(
+      validationMessage ??
+        problem?.detail ??
+        problem?.message ??
+        problem?.title ??
+        'Request failed.',
+    )
   }
 
   if (response.status === 204) return undefined as T
@@ -87,68 +356,132 @@ export const usersApi = {
 }
 
 export const catalogueApi = {
-  listCategories: (includeInactive = false) => request<CategorySummary[]>(`/api/catalogue/categories?includeInactive=${includeInactive}`),
+  listCategories: (includeInactive = false) =>
+    request<CategorySummary[]>(`/api/catalogue/categories?includeInactive=${includeInactive}`),
   createCategory: (input: { name: string; description: string | null }) =>
-    request<CategorySummary>('/api/catalogue/categories', { method: 'POST', body: JSON.stringify(input) }),
+    request<CategorySummary>('/api/catalogue/categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   listMedicines: (search = '', includeInactive = false) => {
     const query = new URLSearchParams({ search, includeInactive: String(includeInactive) })
     return request<MedicineSummary[]>(`/api/catalogue/medicines?${query}`)
   },
   createMedicine: (input: SaveMedicineInput) =>
-    request<MedicineSummary>('/api/catalogue/medicines', { method: 'POST', body: JSON.stringify(input) }),
+    request<MedicineSummary>('/api/catalogue/medicines', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   setMedicineActive: (id: string, isActive: boolean) =>
-    request<void>(`/api/catalogue/medicines/${id}/active`, { method: 'PUT', body: JSON.stringify({ isActive }) }),
+    request<void>(`/api/catalogue/medicines/${id}/active`, {
+      method: 'PUT',
+      body: JSON.stringify({ isActive }),
+    }),
 }
 
 export const inventoryApi = {
   listSuppliers: () => request<SupplierSummary[]>('/api/suppliers'),
-  createSupplier: (input: { name: string; phone: string | null; address: string | null }) => request<SupplierSummary>('/api/suppliers', { method: 'POST', body: JSON.stringify(input) }),
+  createSupplier: (input: { name: string; phone: string | null; address: string | null }) =>
+    request<SupplierSummary>('/api/suppliers', { method: 'POST', body: JSON.stringify(input) }),
   listPurchases: () => request<PurchaseSummary[]>('/api/purchases'),
-  receivePurchase: (input: ReceivePurchaseInput) => request<PurchaseSummary>('/api/purchases/receive', { method: 'POST', body: JSON.stringify(input) }),
+  receivePurchase: (input: ReceivePurchaseInput) =>
+    request<PurchaseSummary>('/api/purchases/receive', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   listBatchStock: () => request<BatchStockSummary[]>('/api/stock/batches'),
   listAdjustments: () => request<StockAdjustmentSummary[]>('/api/stock/adjustments'),
-  createAdjustment: (input: { batchId: string; quantityDelta: number; reason: string }) => request<StockAdjustmentSummary>('/api/stock/adjustments', { method: 'POST', body: JSON.stringify(input) }),
+  createAdjustment: (input: { batchId: string; quantityDelta: number; reason: string }) =>
+    request<StockAdjustmentSummary>('/api/stock/adjustments', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 }
 
 export const clinicalApi = {
-  listPatients: (search = '') => request<PatientSummary[]>(`/api/patients?${new URLSearchParams({ search })}`),
-  createPatient: (input: { fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null }) => request<PatientSummary>('/api/patients', { method: 'POST', body: JSON.stringify(input) }),
+  listPatients: (search = '') =>
+    request<PatientSummary[]>(`/api/patients?${new URLSearchParams({ search })}`),
+  createPatient: (input: {
+    fullName: string | null
+    phone: string | null
+    sex: string | null
+    dateOfBirth: string | null
+    statedAgeYears: number | null
+  }) => request<PatientSummary>('/api/patients', { method: 'POST', body: JSON.stringify(input) }),
   listPrescriptions: () => request<PrescriptionSummary[]>('/api/prescriptions'),
   getPrescription: (id: string) => request<PrescriptionDetails>(`/api/prescriptions/${id}`),
-  createPrescription: (input: CreatePrescriptionInput) => request('/api/prescriptions', { method: 'POST', body: JSON.stringify(input) }),
+  createPrescription: (input: CreatePrescriptionInput) =>
+    request('/api/prescriptions', { method: 'POST', body: JSON.stringify(input) }),
 }
 
 export const salesApi = {
   listDrafts: () => request<SaleSummary[]>('/api/sales/drafts'),
-  createDraft: (input: { patientId: string | null; prescriptionId: string | null; items: Array<{ medicineId: string; quantity: number }> }) =>
-    request<SaleSummary>('/api/sales/drafts', { method: 'POST', body: JSON.stringify(input) }),
+  createDraft: (input: {
+    patientId: string | null
+    prescriptionId: string | null
+    items: Array<{ medicineId: string; quantity: number }>
+  }) => request<SaleSummary>('/api/sales/drafts', { method: 'POST', body: JSON.stringify(input) }),
   submit: (id: string, overrides: Array<{ medicineId: string; reason: string }>) =>
-    request<SaleSummary>(`/api/sales/${id}/submit`, { method: 'POST', body: JSON.stringify({ overrides }) }),
+    request<SaleSummary>(`/api/sales/${id}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ overrides }),
+    }),
   listQueue: () => request<SaleSummary[]>('/api/sales/queue'),
-  completePayment: (id: string, input: { idempotencyKey: string; payments: Array<{ method: string; amountMinor: number; reference: string | null }> }) =>
-    request<ReceiptDetails>(`/api/sales/${id}/complete-payment`, { method: 'POST', body: JSON.stringify(input) }),
+  completePayment: (
+    id: string,
+    input: {
+      idempotencyKey: string
+      payments: Array<{ method: string; amountMinor: number; reference: string | null }>
+    },
+  ) =>
+    request<ReceiptDetails>(`/api/sales/${id}/complete-payment`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   getReceipt: (id: string) => request<ReceiptDetails>(`/api/sales/${id}/receipt`),
 }
 
 export const returnsApi = {
   listEligibleSales: () => request<ReturnableSaleSummary[]>('/api/returns/eligible-sales'),
-  approve: (input: { saleId: string; reason: string; items: Array<{ saleItemId: string; quantity: number }> }) => request<SaleReturnSummary>('/api/returns/approve', { method: 'POST', body: JSON.stringify(input) }),
+  approve: (input: {
+    saleId: string
+    reason: string
+    items: Array<{ saleItemId: string; quantity: number }>
+  }) =>
+    request<SaleReturnSummary>('/api/returns/approve', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   listApproved: () => request<SaleReturnSummary[]>('/api/returns/approved'),
-  execute: (id: string, input: { idempotencyKey: string; refundMethod: string; reference: string | null }) => request<SaleReturnSummary>(`/api/returns/${id}/execute`, { method: 'POST', body: JSON.stringify(input) }),
+  execute: (
+    id: string,
+    input: { idempotencyKey: string; refundMethod: string; reference: string | null },
+  ) =>
+    request<SaleReturnSummary>(`/api/returns/${id}/execute`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 }
 
 export const reportsApi = {
-  financial: (from: string, to: string) => request<FinancialReport>(`/api/reports/financial?${new URLSearchParams({ from, to })}`),
+  financial: (from: string, to: string) =>
+    request<FinancialReport>(`/api/reports/financial?${new URLSearchParams({ from, to })}`),
   inventory: () => request<InventoryReport>('/api/reports/inventory'),
 }
 
 export const auditApi = {
-  list: (search = '', from = '', to = '') => request<AuditEntrySummary[]>(`/api/audit?${new URLSearchParams({ search, from, to })}`),
+  list: (search = '', from = '', to = '') =>
+    request<AuditEntrySummary[]>(`/api/audit?${new URLSearchParams({ search, from, to })}`),
 }
 
 export const backupsApi = {
   list: () => request<BackupSummary[]>('/api/backups'),
-  create: (reason: string) => request<BackupSummary>('/api/backups', { method: 'POST', body: JSON.stringify({ reason }) }),
-  verify: (id: string, reason: string) => request<BackupSummary>(`/api/backups/${encodeURIComponent(id)}/verify`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  create: (reason: string) =>
+    request<BackupSummary>('/api/backups', { method: 'POST', body: JSON.stringify({ reason }) }),
+  verify: (id: string, reason: string) =>
+    request<BackupSummary>(`/api/backups/${encodeURIComponent(id)}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
   downloadUrl: (id: string) => `/api/backups/${encodeURIComponent(id)}/download`,
 }

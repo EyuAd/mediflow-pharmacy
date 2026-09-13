@@ -4,14 +4,17 @@ import { Catalogue } from './Catalogue'
 
 describe('Catalogue', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }),
+    )
   })
 
   it('lets staff search without showing administrator controls', async () => {
     render(<Catalogue canManage={false} />)
 
     expect(await screen.findByText('No medicines found.')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Search brand or generic name')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search by brand or generic name')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Add medicine' })).not.toBeInTheDocument()
   })
 

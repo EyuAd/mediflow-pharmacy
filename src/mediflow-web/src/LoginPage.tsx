@@ -31,7 +31,9 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
         <p className="eyebrow">Offline pharmacy operations</p>
         <h1>MediFlow Pharmacy</h1>
         <p>Dispensing, payments, inventory, and reporting on your private pharmacy network.</p>
-        <div className="network-badge"><span /> Local server</div>
+        <div className="network-badge">
+          <span /> Local server
+        </div>
       </section>
       <section className="login-panel" aria-labelledby="sign-in-title">
         <form className="login-card" onSubmit={submit}>
@@ -40,13 +42,28 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
           <p className="muted">Use your individual employee account.</p>
           <label>
             Username
-            <input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />
+            <input
+              autoComplete="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              required
+            />
           </label>
           <label>
             Password
-            <input autoComplete="current-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <input
+              autoComplete="current-password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
           </label>
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <button className="primary-button" disabled={submitting} type="submit">
             {submitting ? 'Signing in…' : 'Sign in'}
           </button>
