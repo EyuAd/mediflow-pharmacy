@@ -5,10 +5,10 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Clinical-records foundation phase. The solution contains secure authentication,
-catalogue and inventory management, atomic purchase receiving, batch stock, and
-privacy-aware optional patient and prescription capture for administrators and
-pharmacists.
+Pharmacist-to-cashier handoff phase. The solution contains secure authentication,
+catalogue and inventory management, atomic purchase receiving, batch stock,
+privacy-aware optional clinical records, and sale submission with FEFO stock
+reservations and audited prescription-warning overrides.
 
 ## Confirmed deployment model
 
@@ -89,6 +89,17 @@ npm run build
 - `GET /api/prescriptions` (`prescriptions.manage` permission required)
 - `GET /api/prescriptions/{id}` (`prescriptions.manage` permission required)
 - `POST /api/prescriptions` (`prescriptions.manage` permission required)
+
+## Sales handoff endpoints
+
+- `GET /api/sales/drafts` (`sales.prepare` permission required)
+- `POST /api/sales/drafts` (`sales.prepare` permission required)
+- `POST /api/sales/{id}/submit` (`sales.submit` permission required)
+- `GET /api/sales/queue` (`payments.receive` permission required)
+
+Submitting a draft reserves unexpired stock in earliest-expiry-first order inside
+a serializable database transaction. Stock is deducted only when the cashier
+completes payment in the next implementation slice.
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

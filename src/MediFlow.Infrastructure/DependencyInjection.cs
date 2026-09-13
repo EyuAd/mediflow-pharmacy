@@ -2,11 +2,13 @@ using MediFlow.Application.Catalogue;
 using MediFlow.Application.Clinical;
 using MediFlow.Application.Identity;
 using MediFlow.Application.Inventory;
+using MediFlow.Application.Sales;
 using MediFlow.Infrastructure.Catalogue;
 using MediFlow.Infrastructure.Clinical;
 using MediFlow.Infrastructure.Identity;
 using MediFlow.Infrastructure.Inventory;
 using MediFlow.Infrastructure.Persistence;
+using MediFlow.Infrastructure.Sales;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogueService, CatalogueService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IClinicalService, ClinicalService>();
+        services.AddScoped<ISalesService, SalesService>();
         return services;
     }
 }

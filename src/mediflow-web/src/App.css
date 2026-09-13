@@ -88,8 +88,28 @@ th { color: #6d8179; font-size: .72rem; letter-spacing: .07em; text-transform: u
 .line-number { align-items: center; background: #e8f5f0; border-radius: 50%; color: #24654f; display: flex; font-size: .75rem; font-weight: 800; height: 1.7rem; justify-content: center; margin-bottom: .55rem; width: 1.7rem; }
 .remove-line { margin-bottom: .55rem; }
 .receive-button { margin-top: .6rem; }
+.sale-form { background: #fff; border: 1px solid #dce7e2; border-radius: .85rem; display: grid; gap: 1rem; margin: 1.3rem 0; padding: 1rem; }
+.sale-meta { align-items: end; display: grid; gap: 1rem; grid-template-columns: 1fr 1fr auto; }
+.sale-line { align-items: end; border-top: 1px solid #e6eeeb; display: grid; gap: .7rem; grid-template-columns: auto minmax(14rem, 1fr) minmax(7rem, .3fr) auto; padding: 1rem 0; }
+.override-box { background: #fff8e8; border: 1px solid #efd9a5; border-radius: .7rem; color: #765512; padding: .9rem; }
+.queue-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); margin-top: 1.3rem; }
+.queue-card { background: #fff; border: 1px solid #dce7e2; border-radius: .85rem; padding: 1rem; }
+.queue-card > div { align-items: center; display: flex; justify-content: space-between; }
+.queue-card > div strong { color: #123a2e; font-size: 1.2rem; }
+.queue-card p, .queue-card small { color: #71857e; }
+.queue-card ul { list-style: none; margin: 1rem 0; padding: 0; }
+.queue-card li { border-top: 1px solid #e6eeeb; display: flex; justify-content: space-between; padding: .7rem 0; }
+.empty-panel { background: #fff; border: 1px dashed #bfd0ca; border-radius: .85rem; color: #71857e; margin-top: 1.3rem; padding: 3rem; text-align: center; }
+.empty-panel h3 { color: #385249; }
+.saved-drafts { margin-top: 1.5rem; }
+.draft-card { background: #fff; border: 1px solid #dce7e2; border-radius: .85rem; margin-top: .8rem; padding: 1rem; }
+.draft-card > div { display: flex; justify-content: space-between; }
+.draft-card small { color: #71857e; }
+.draft-card ul { list-style: none; padding: 0; }
+.draft-card li { align-items: center; border-top: 1px solid #e6eeeb; display: flex; gap: 1rem; justify-content: space-between; padding: .65rem 0; }
 .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 @media (max-width: 58rem) { .login-layout { grid-template-columns: 1fr; } .brand-panel { padding: 3rem 2rem; } .application-shell { grid-template-columns: 1fr; } aside { min-height: auto; } .account-card { margin-top: 1rem; } .user-form { grid-template-columns: 1fr 1fr; } .medicine-form { grid-template-columns: 1fr 1fr; } .compact-card { grid-template-columns: 1fr; } }
 @media (max-width: 76rem) { .purchase-line { grid-template-columns: auto 1fr 1fr; } }
 @media (max-width: 76rem) { .patient-form, .clinical-meta { grid-template-columns: 1fr 1fr; } .prescription-line { grid-template-columns: auto 1fr 1fr; } }
+@media (max-width: 58rem) { .sale-meta { grid-template-columns: 1fr; } .sale-line { grid-template-columns: auto 1fr; } }
 @media (max-width: 36rem) { .user-form { grid-template-columns: 1fr; } .welcome-banner { align-items: flex-start; flex-direction: column; gap: 1rem; } }

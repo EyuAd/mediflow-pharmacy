@@ -33,7 +33,10 @@ export type BatchStockSummary = { batchId: string; medicineId: string; medicineN
 export type ReceivePurchaseInput = { supplierId: string; invoiceNumber: string | null; items: Array<{ medicineId: string; batchNumber: string; expiryDate: string; quantity: number; unitCostMinor: number; sellingPriceMinor: number }> }
 export type PatientSummary = { id: string; fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null; createdAtUtc: string }
 export type PrescriptionSummary = { id: string; patientId: string | null; patientName: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; createdAtUtc: string; itemCount: number }
+export type PrescriptionDetails = { prescription: PrescriptionSummary; notes: string | null; items: Array<{ id: string; medicineId: string; medicineName: string; dosage: string | null; frequency: string | null; duration: string | null; instructions: string | null; requiresPrescription: boolean }> }
 export type CreatePrescriptionInput = { patientId: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; notes: string | null; items: Array<{ medicineId: string; dosage: string | null; frequency: string | null; duration: string | null; instructions: string | null }> }
+export type SaleItemSummary = { id: string; medicineId: string; medicineName: string; quantity: number; lineTotalMinor: number }
+export type SaleSummary = { id: string; status: string; pharmacistUserId: string; pharmacistName: string; patientId: string | null; patientName: string | null; prescriptionId: string | null; createdAtUtc: string; submittedAtUtc: string | null; totalMinor: number; currency: string; items: SaleItemSummary[] }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -44,7 +47,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
-    throw new Error(problem?.message ?? problem?.title ?? 'Request failed.')
+    const validationMessage = problem?.errors ? Object.values(problem.errors).flat().join(' ') : null
+    throw new Error(validationMessage ?? problem?.detail ?? problem?.message ?? problem?.title ?? 'Request failed.')
   }
 
   if (response.status === 204) return undefined as T
@@ -98,5 +102,15 @@ export const clinicalApi = {
   listPatients: (search = '') => request<PatientSummary[]>(`/api/patients?${new URLSearchParams({ search })}`),
   createPatient: (input: { fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null }) => request<PatientSummary>('/api/patients', { method: 'POST', body: JSON.stringify(input) }),
   listPrescriptions: () => request<PrescriptionSummary[]>('/api/prescriptions'),
+  getPrescription: (id: string) => request<PrescriptionDetails>(`/api/prescriptions/${id}`),
   createPrescription: (input: CreatePrescriptionInput) => request('/api/prescriptions', { method: 'POST', body: JSON.stringify(input) }),
+}
+
+export const salesApi = {
+  listDrafts: () => request<SaleSummary[]>('/api/sales/drafts'),
+  createDraft: (input: { patientId: string | null; prescriptionId: string | null; items: Array<{ medicineId: string; quantity: number }> }) =>
+    request<SaleSummary>('/api/sales/drafts', { method: 'POST', body: JSON.stringify(input) }),
+  submit: (id: string, overrides: Array<{ medicineId: string; reason: string }>) =>
+    request<SaleSummary>(`/api/sales/${id}/submit`, { method: 'POST', body: JSON.stringify({ overrides }) }),
+  listQueue: () => request<SaleSummary[]>('/api/sales/queue'),
 }

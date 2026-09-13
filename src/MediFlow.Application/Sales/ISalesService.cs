@@ -1,0 +1,9 @@
+namespace MediFlow.Application.Sales;
+
+public interface ISalesService
+{
+    Task<SaleSummary> CreateDraftAsync(CreateDraftSaleRequest request, Guid actorUserId, CancellationToken cancellationToken);
+    Task<SaleSummary> SubmitAsync(Guid saleId, SubmitSaleRequest request, Guid actorUserId, bool isAdmin, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<SaleSummary>> ListMyDraftsAsync(Guid actorUserId, bool isAdmin, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<SaleSummary>> ListCashierQueueAsync(CancellationToken cancellationToken);
+}

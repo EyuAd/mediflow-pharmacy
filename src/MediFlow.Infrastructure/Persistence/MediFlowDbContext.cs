@@ -3,6 +3,7 @@ using MediFlow.Domain.Catalogue;
 using MediFlow.Domain.Clinical;
 using MediFlow.Domain.Identity;
 using MediFlow.Domain.Inventory;
+using MediFlow.Domain.Sales;
 using Microsoft.EntityFrameworkCore;
 
 namespace MediFlow.Infrastructure.Persistence;
@@ -39,6 +40,14 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
 
+    public DbSet<Sale> Sales => Set<Sale>();
+
+    public DbSet<SaleItem> SaleItems => Set<SaleItem>();
+
+    public DbSet<SaleItemAllocation> SaleItemAllocations => Set<SaleItemAllocation>();
+
+    public DbSet<PrescriptionOverride> PrescriptionOverrides => Set<PrescriptionOverride>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
@@ -48,7 +57,47 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         ConfigureCatalogue(modelBuilder);
         ConfigureInventory(modelBuilder);
         ConfigureClinical(modelBuilder);
+        ConfigureSales(modelBuilder);
         SeedAuthorization(modelBuilder);
+    }
+
+    private static void ConfigureSales(ModelBuilder modelBuilder)
+    {
+        var sales = modelBuilder.Entity<Sale>();
+        sales.ToTable("sales");
+        sales.HasKey(item => item.Id);
+        sales.Property(item => item.Status).HasMaxLength(24).IsRequired();
+        sales.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        sales.HasOne<User>().WithMany().HasForeignKey(item => item.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
+        sales.HasOne<Patient>().WithMany().HasForeignKey(item => item.PatientId).OnDelete(DeleteBehavior.Restrict);
+        sales.HasOne<Prescription>().WithMany().HasForeignKey(item => item.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
+        sales.HasIndex(item => new { item.Status, item.CreatedAtUtc });
+
+        var items = modelBuilder.Entity<SaleItem>();
+        items.ToTable("sale_items");
+        items.HasKey(item => item.Id);
+        items.Property(item => item.MedicineNameSnapshot).HasMaxLength(160).IsRequired();
+        items.Property(item => item.Quantity).HasPrecision(18, 3);
+        items.HasOne<Sale>().WithMany().HasForeignKey(item => item.SaleId).OnDelete(DeleteBehavior.Restrict);
+        items.HasOne<Medicine>().WithMany().HasForeignKey(item => item.MedicineId).OnDelete(DeleteBehavior.Restrict);
+        items.HasIndex(item => new { item.SaleId, item.MedicineId }).IsUnique();
+
+        var allocations = modelBuilder.Entity<SaleItemAllocation>();
+        allocations.ToTable("sale_item_allocations");
+        allocations.HasKey(item => item.Id);
+        allocations.Property(item => item.Quantity).HasPrecision(18, 3);
+        allocations.HasOne<SaleItem>().WithMany().HasForeignKey(item => item.SaleItemId).OnDelete(DeleteBehavior.Restrict);
+        allocations.HasOne<MedicineBatch>().WithMany().HasForeignKey(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
+        allocations.HasIndex(item => item.BatchId);
+
+        var overrides = modelBuilder.Entity<PrescriptionOverride>();
+        overrides.ToTable("prescription_overrides");
+        overrides.HasKey(item => item.Id);
+        overrides.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
+        overrides.HasOne<Sale>().WithMany().HasForeignKey(item => item.SaleId).OnDelete(DeleteBehavior.Restrict);
+        overrides.HasOne<Medicine>().WithMany().HasForeignKey(item => item.MedicineId).OnDelete(DeleteBehavior.Restrict);
+        overrides.HasOne<User>().WithMany().HasForeignKey(item => item.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
+        overrides.HasIndex(item => item.SaleId);
     }
 
     private static void ConfigureClinical(ModelBuilder modelBuilder)
