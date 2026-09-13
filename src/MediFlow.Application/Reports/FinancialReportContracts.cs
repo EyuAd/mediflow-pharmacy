@@ -1,0 +1,12 @@
+namespace MediFlow.Application.Reports;
+
+public sealed record PaymentMethodTotal(string Method, long ReceivedMinor, long RefundedMinor, long NetCollectedMinor);
+public sealed record DailyFinancialTotal(DateOnly Date, int SaleCount, long GrossSalesMinor, long ReturnsMinor, long NetRevenueMinor);
+public sealed record FinancialSaleRow(Guid SaleId, string ReceiptNumber, DateTime CompletedAtUtc, string? PatientName, string CashierName, long GrossMinor, long ReturnsMinor, long NetMinor, long EstimatedCostMinor, long EstimatedProfitMinor);
+public sealed record FinancialReturnRow(Guid ReturnId, string ReceiptNumber, DateTime ExecutedAtUtc, string Reason, string ExecutedBy, string RefundMethod, string? Reference, long RefundMinor);
+public sealed record FinancialReport(
+    DateOnly From, DateOnly To, string Currency, int SaleCount, long GrossSalesMinor, long ReturnsMinor,
+    long NetRevenueMinor, long CashCollectedMinor, long OutstandingCreditMinor, long EstimatedCostMinor,
+    long EstimatedGrossProfitMinor, IReadOnlyCollection<PaymentMethodTotal> PaymentMethods,
+    IReadOnlyCollection<DailyFinancialTotal> DailyTotals, IReadOnlyCollection<FinancialSaleRow> Sales,
+    IReadOnlyCollection<FinancialReturnRow> Returns);

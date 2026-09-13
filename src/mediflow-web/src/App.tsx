@@ -10,8 +10,9 @@ import { ClinicalRecords } from './ClinicalRecords'
 import { Dispensing } from './Dispensing'
 import { CashierQueue } from './CashierQueue'
 import { Returns } from './Returns'
+import { FinancialReports } from './FinancialReports'
 
-type WorkspaceView = 'overview' | 'dispensing' | 'queue' | 'returns' | 'catalogue' | 'stock' | 'purchases' | 'clinical' | 'users'
+type WorkspaceView = 'overview' | 'dispensing' | 'queue' | 'returns' | 'reports' | 'catalogue' | 'stock' | 'purchases' | 'clinical' | 'users'
 
 function App() {
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
@@ -40,6 +41,7 @@ function App() {
   const canAdjustStock = user.permissions.includes('stock.adjust')
   const canApproveReturns = user.permissions.includes('returns.approve')
   const canExecuteReturns = user.permissions.includes('returns.execute')
+  const canViewFinancialReports = user.permissions.includes('reports.financial.view')
   return (
     <div className="application-shell">
       <aside>
@@ -49,6 +51,7 @@ function App() {
           {canPrepareSales && <button className={view === 'dispensing' ? 'selected' : ''} onClick={() => setView('dispensing')} type="button">Dispensing</button>}
           {canReceivePayments && <button className={view === 'queue' ? 'selected' : ''} onClick={() => setView('queue')} type="button">Cashier queue</button>}
           {(canApproveReturns || canExecuteReturns) && <button className={view === 'returns' ? 'selected' : ''} onClick={() => setView('returns')} type="button">Returns</button>}
+          {canViewFinancialReports && <button className={view === 'reports' ? 'selected' : ''} onClick={() => setView('reports')} type="button">Reports</button>}
           {canViewCatalogue && <button className={view === 'catalogue' ? 'selected' : ''} onClick={() => setView('catalogue')} type="button">Medicines</button>}
           {canViewCatalogue && <button className={view === 'stock' ? 'selected' : ''} onClick={() => setView('stock')} type="button">Stock</button>}
           {canManagePurchases && <button className={view === 'purchases' ? 'selected' : ''} onClick={() => setView('purchases')} type="button">Purchases</button>}
@@ -70,6 +73,7 @@ function App() {
         {view === 'dispensing' && canPrepareSales && <Dispensing />}
         {view === 'queue' && canReceivePayments && <CashierQueue />}
         {view === 'returns' && (canApproveReturns || canExecuteReturns) && <Returns canApprove={canApproveReturns} canExecute={canExecuteReturns} />}
+        {view === 'reports' && canViewFinancialReports && <FinancialReports />}
         {view === 'stock' && canViewCatalogue && <StockView canAdjust={canAdjustStock} />}
         {view === 'purchases' && canManagePurchases && <Purchasing />}
         {view === 'clinical' && canManageClinical && <ClinicalRecords />}

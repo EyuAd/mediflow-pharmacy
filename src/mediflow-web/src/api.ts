@@ -43,6 +43,7 @@ export type ReceiptDetails = { receiptNumber: string; completedAtUtc: string; ca
 export type ReturnableItemSummary = { saleItemId: string; medicineName: string; soldQuantity: number; returnableQuantity: number; lineTotalMinor: number }
 export type ReturnableSaleSummary = { saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; totalMinor: number; currency: string; items: ReturnableItemSummary[] }
 export type SaleReturnSummary = { id: string; saleId: string; receiptNumber: string; status: string; reason: string; refundTotalMinor: number; currency: string; approvedBy: string; approvedAtUtc: string; executedBy: string | null; executedAtUtc: string | null; items: Array<{ saleItemId: string; medicineName: string; quantity: number; refundMinor: number }> }
+export type FinancialReport = { from: string; to: string; currency: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number; cashCollectedMinor: number; outstandingCreditMinor: number; estimatedCostMinor: number; estimatedGrossProfitMinor: number; paymentMethods: Array<{ method: string; receivedMinor: number; refundedMinor: number; netCollectedMinor: number }>; dailyTotals: Array<{ date: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number }>; sales: Array<{ saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; cashierName: string; grossMinor: number; returnsMinor: number; netMinor: number; estimatedCostMinor: number; estimatedProfitMinor: number }>; returns: Array<{ returnId: string; receiptNumber: string; executedAtUtc: string; reason: string; executedBy: string; refundMethod: string; reference: string | null; refundMinor: number }> }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -131,4 +132,8 @@ export const returnsApi = {
   approve: (input: { saleId: string; reason: string; items: Array<{ saleItemId: string; quantity: number }> }) => request<SaleReturnSummary>('/api/returns/approve', { method: 'POST', body: JSON.stringify(input) }),
   listApproved: () => request<SaleReturnSummary[]>('/api/returns/approved'),
   execute: (id: string, input: { idempotencyKey: string; refundMethod: string; reference: string | null }) => request<SaleReturnSummary>(`/api/returns/${id}/execute`, { method: 'POST', body: JSON.stringify(input) }),
+}
+
+export const reportsApi = {
+  financial: (from: string, to: string) => request<FinancialReport>(`/api/reports/financial?${new URLSearchParams({ from, to })}`),
 }

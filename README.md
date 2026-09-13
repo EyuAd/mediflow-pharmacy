@@ -11,6 +11,8 @@ privacy-aware optional clinical records, and sale submission with FEFO stock
 reservations, audited prescription-warning overrides, atomic split-payment
 completion, stock deduction, print-ready numbered receipts, and an append-only
 administrator stock-adjustment ledger, and a two-role sale-return workflow.
+The administrator financial dashboard reconciles completed sales, refunds,
+collections, customer credit, batch costs, and estimated gross profit.
 
 ## Confirmed deployment model
 
@@ -117,6 +119,14 @@ and stock-ledger entries and a unique receipt number in that same transaction.
 Administrators approve return quantities and reasons. Cashiers execute the refund;
 MediFlow then restores the exact original batches using compensating stock-ledger
 entries. Repeated or concurrent returns cannot exceed the original sold quantity.
+
+## Reporting endpoints
+
+- `GET /api/reports/financial?from=YYYY-MM-DD&to=YYYY-MM-DD`
+  (`reports.financial.view` permission required)
+
+Financial reports use the Ethiopia pharmacy day boundary, support up to 367 days,
+and provide a print-optimized summary and transaction detail. Tax remains excluded.
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.
