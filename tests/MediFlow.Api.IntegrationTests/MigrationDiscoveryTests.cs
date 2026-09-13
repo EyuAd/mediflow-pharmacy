@@ -1,0 +1,18 @@
+using MediFlow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace MediFlow.Api.IntegrationTests;
+
+public sealed class MigrationDiscoveryTests
+{
+    [Fact]
+    public void CatalogueMigrationIsDiscoverable()
+    {
+        var options = new DbContextOptionsBuilder<MediFlowDbContext>()
+            .UseNpgsql("Host=localhost;Database=mediflow_migration_test;Username=test")
+            .Options;
+        using var dbContext = new MediFlowDbContext(options);
+
+        Assert.Contains("20260913090000_CatalogueFoundation", dbContext.Database.GetMigrations());
+    }
+}

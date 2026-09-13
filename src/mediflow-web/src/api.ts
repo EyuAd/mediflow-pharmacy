@@ -14,6 +14,19 @@ export type UserSummary = {
   isActive: boolean
 }
 
+export type CategorySummary = { id: string; name: string; description: string | null; isActive: boolean }
+
+export type MedicineSummary = {
+  id: string; categoryId: string; categoryName: string; name: string; genericName: string | null
+  strength: string | null; dosageForm: string; sellingUnit: string; requiresPrescription: boolean
+  reorderLevel: number; isActive: boolean
+}
+
+export type SaveMedicineInput = {
+  categoryId: string; name: string; genericName: string | null; strength: string | null
+  dosageForm: string; sellingUnit: string; requiresPrescription: boolean; reorderLevel: number
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: 'include',
@@ -51,3 +64,16 @@ export const usersApi = {
     }),
 }
 
+export const catalogueApi = {
+  listCategories: (includeInactive = false) => request<CategorySummary[]>(`/api/catalogue/categories?includeInactive=${includeInactive}`),
+  createCategory: (input: { name: string; description: string | null }) =>
+    request<CategorySummary>('/api/catalogue/categories', { method: 'POST', body: JSON.stringify(input) }),
+  listMedicines: (search = '', includeInactive = false) => {
+    const query = new URLSearchParams({ search, includeInactive: String(includeInactive) })
+    return request<MedicineSummary[]>(`/api/catalogue/medicines?${query}`)
+  },
+  createMedicine: (input: SaveMedicineInput) =>
+    request<MedicineSummary>('/api/catalogue/medicines', { method: 'POST', body: JSON.stringify(input) }),
+  setMedicineActive: (id: string, isActive: boolean) =>
+    request<void>(`/api/catalogue/medicines/${id}/active`, { method: 'PUT', body: JSON.stringify({ isActive }) }),
+}

@@ -5,11 +5,11 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Identity foundation phase. The solution contains a layered ASP.NET Core backend,
-a React/TypeScript web client, PostgreSQL identity migration, secure cookie
-authentication, role permissions, and user-administration foundations. A local
-PostgreSQL server and initial-admin bootstrap are still required before interactive
-login can be exercised end to end.
+Catalogue foundation phase. The solution contains secure cookie authentication,
+role permissions, user administration, and an authorized medicine catalogue with
+categories, search, prescription flags, reorder levels, activation controls, and
+audit events. A local PostgreSQL server and initial-admin bootstrap are still
+required before interactive login can be exercised end to end.
 
 ## Confirmed deployment model
 
@@ -65,6 +65,15 @@ npm run build
 - `GET /api/users` (`users.manage` permission required)
 - `POST /api/users` (`users.manage` permission required)
 - `PUT /api/users/{id}/active` (`users.manage` permission required)
+
+## Catalogue endpoints
+
+- `GET /api/catalogue/categories` (`stock.view` permission required)
+- `POST /api/catalogue/categories` (`catalogue.manage` permission required)
+- `GET /api/catalogue/medicines` (`stock.view` permission required)
+- `POST /api/catalogue/medicines` (`catalogue.manage` permission required)
+- `PUT /api/catalogue/medicines/{id}` (`catalogue.manage` permission required)
+- `PUT /api/catalogue/medicines/{id}/active` (`catalogue.manage` permission required)
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

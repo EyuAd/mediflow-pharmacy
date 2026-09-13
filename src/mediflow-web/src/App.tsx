@@ -3,10 +3,14 @@ import './App.css'
 import { authApi, type AuthenticatedUser } from './api'
 import { LoginPage } from './LoginPage'
 import { UserManagement } from './UserManagement'
+import { Catalogue } from './Catalogue'
+
+type WorkspaceView = 'overview' | 'catalogue' | 'users'
 
 function App() {
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
+  const [view, setView] = useState<WorkspaceView>('overview')
 
   useEffect(() => {
     authApi.me().then(setUser).catch(() => setUser(null)).finally(() => setCheckingSession(false))
@@ -21,13 +25,16 @@ function App() {
   }
 
   const canManageUsers = user.permissions.includes('users.manage')
+  const canViewCatalogue = user.permissions.includes('stock.view')
+  const canManageCatalogue = user.permissions.includes('catalogue.manage')
   return (
     <div className="application-shell">
       <aside>
         <div className="wordmark"><span className="wordmark-icon">M</span><strong>MediFlow</strong></div>
         <nav aria-label="Main navigation">
-          <a className="selected" href="#overview">Overview</a>
-          {canManageUsers && <a href="#users">Users</a>}
+          <button className={view === 'overview' ? 'selected' : ''} onClick={() => setView('overview')} type="button">Overview</button>
+          {canViewCatalogue && <button className={view === 'catalogue' ? 'selected' : ''} onClick={() => setView('catalogue')} type="button">Medicines</button>}
+          {canManageUsers && <button className={view === 'users' ? 'selected' : ''} onClick={() => setView('users')} type="button">Users</button>}
         </nav>
         <div className="account-card">
           <strong>{user.fullName}</strong><span>{user.role}</span>
@@ -36,15 +43,15 @@ function App() {
       </aside>
       <main className="workspace">
         <header><div><p className="eyebrow">Local pharmacy server</p><h1>Good day, {user.fullName.split(' ')[0]}</h1></div><span className="server-status"><i /> Online</span></header>
-        <section className="welcome-banner" id="overview">
+        {view === 'overview' && <section className="welcome-banner" id="overview">
           <div><p className="eyebrow">Foundation milestone</p><h2>Your secure workspace is ready</h2><p>Access is controlled by your individual account and assigned role.</p></div>
           <span className="role-chip">{user.role}</span>
-        </section>
-        {canManageUsers && <div id="users"><UserManagement /></div>}
+        </section>}
+        {view === 'catalogue' && canViewCatalogue && <Catalogue canManage={canManageCatalogue} />}
+        {view === 'users' && canManageUsers && <div id="users"><UserManagement /></div>}
       </main>
     </div>
   )
 }
 
 export default App
-

@@ -1,4 +1,5 @@
 using MediFlow.Domain.Auditing;
+using MediFlow.Domain.Catalogue;
 using MediFlow.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,13 +17,42 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
+    public DbSet<MedicineCategory> MedicineCategories => Set<MedicineCategory>();
+
+    public DbSet<Medicine> Medicines => Set<Medicine>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
         ConfigureRoles(modelBuilder);
         ConfigurePermissions(modelBuilder);
         ConfigureAudit(modelBuilder);
+        ConfigureCatalogue(modelBuilder);
         SeedAuthorization(modelBuilder);
+    }
+
+    private static void ConfigureCatalogue(ModelBuilder modelBuilder)
+    {
+        var categories = modelBuilder.Entity<MedicineCategory>();
+        categories.ToTable("medicine_categories");
+        categories.HasKey(item => item.Id);
+        categories.Property(item => item.Name).HasMaxLength(100).IsRequired();
+        categories.Property(item => item.NormalizedName).HasMaxLength(100).IsRequired();
+        categories.Property(item => item.Description).HasMaxLength(500);
+        categories.HasIndex(item => item.NormalizedName).IsUnique();
+
+        var medicines = modelBuilder.Entity<Medicine>();
+        medicines.ToTable("medicines");
+        medicines.HasKey(item => item.Id);
+        medicines.Property(item => item.Name).HasMaxLength(160).IsRequired();
+        medicines.Property(item => item.GenericName).HasMaxLength(160);
+        medicines.Property(item => item.Strength).HasMaxLength(80);
+        medicines.Property(item => item.DosageForm).HasMaxLength(80).IsRequired();
+        medicines.Property(item => item.SellingUnit).HasMaxLength(40).IsRequired();
+        medicines.Property(item => item.ReorderLevel).HasPrecision(18, 3);
+        medicines.HasOne(item => item.Category).WithMany().HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        medicines.HasIndex(item => item.Name);
+        medicines.HasIndex(item => item.GenericName);
     }
 
     private static void ConfigureUsers(ModelBuilder modelBuilder)

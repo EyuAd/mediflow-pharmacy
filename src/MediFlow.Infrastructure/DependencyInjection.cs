@@ -1,4 +1,6 @@
+using MediFlow.Application.Catalogue;
 using MediFlow.Application.Identity;
+using MediFlow.Infrastructure.Catalogue;
 using MediFlow.Infrastructure.Identity;
 using MediFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +16,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IPasswordHasher, Argon2PasswordHasher>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<ICatalogueService, CatalogueService>();
         return services;
     }
 }
-

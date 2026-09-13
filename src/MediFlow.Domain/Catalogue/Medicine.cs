@@ -1,0 +1,123 @@
+namespace MediFlow.Domain.Catalogue;
+
+public sealed class Medicine
+{
+    private Medicine()
+    {
+    }
+
+    public Medicine(
+        Guid id,
+        Guid categoryId,
+        string name,
+        string? genericName,
+        string? strength,
+        string dosageForm,
+        string sellingUnit,
+        bool requiresPrescription,
+        decimal reorderLevel,
+        DateTime createdAtUtc)
+    {
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("Medicine ID is required.", nameof(id));
+        }
+
+        if (categoryId == Guid.Empty)
+        {
+            throw new ArgumentException("Category is required.", nameof(categoryId));
+        }
+
+        Id = id;
+        CategoryId = categoryId;
+        SetDetails(name, genericName, strength, dosageForm, sellingUnit, requiresPrescription, reorderLevel);
+        IsActive = true;
+        CreatedAtUtc = createdAtUtc.Kind == DateTimeKind.Utc ? createdAtUtc : createdAtUtc.ToUniversalTime();
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid CategoryId { get; private set; }
+
+    public MedicineCategory Category { get; private set; } = null!;
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string? GenericName { get; private set; }
+
+    public string? Strength { get; private set; }
+
+    public string DosageForm { get; private set; } = string.Empty;
+
+    public string SellingUnit { get; private set; } = string.Empty;
+
+    public bool RequiresPrescription { get; private set; }
+
+    public decimal ReorderLevel { get; private set; }
+
+    public bool IsActive { get; private set; }
+
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public void SetDetails(
+        string name,
+        string? genericName,
+        string? strength,
+        string dosageForm,
+        string sellingUnit,
+        bool requiresPrescription,
+        decimal reorderLevel)
+    {
+        Name = Required(name, 2, 160, "Medicine name");
+        GenericName = Optional(genericName, 160, "Generic name");
+        Strength = Optional(strength, 80, "Strength");
+        DosageForm = Required(dosageForm, 2, 80, "Dosage form");
+        SellingUnit = Required(sellingUnit, 1, 40, "Selling unit");
+        if (reorderLevel < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(reorderLevel), "Reorder level cannot be negative.");
+        }
+
+        RequiresPrescription = requiresPrescription;
+        ReorderLevel = reorderLevel;
+    }
+
+    public void SetActive(bool isActive) => IsActive = isActive;
+
+    public void ChangeCategory(Guid categoryId)
+    {
+        if (categoryId == Guid.Empty)
+        {
+            throw new ArgumentException("Category is required.", nameof(categoryId));
+        }
+
+        CategoryId = categoryId;
+    }
+
+    private static string Required(string? value, int minimum, int maximum, string field)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+        if (trimmed.Length < minimum || trimmed.Length > maximum)
+        {
+            throw new ArgumentException($"{field} must contain {minimum} to {maximum} characters.");
+        }
+
+        return trimmed;
+    }
+
+    private static string? Optional(string? value, int maximum, string field)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        if (trimmed.Length > maximum)
+        {
+            throw new ArgumentException($"{field} cannot exceed {maximum} characters.");
+        }
+
+        return trimmed;
+    }
+}

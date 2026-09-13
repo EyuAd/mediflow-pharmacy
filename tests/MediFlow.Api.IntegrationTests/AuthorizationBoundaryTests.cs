@@ -19,5 +19,12 @@ public sealed class AuthorizationBoundaryTests : IClassFixture<WebApplicationFac
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
-}
 
+    [Fact]
+    public async Task AnonymousUserCannotReadMedicineCatalogue()
+    {
+        using var response = await _client.GetAsync("/api/catalogue/medicines");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+}

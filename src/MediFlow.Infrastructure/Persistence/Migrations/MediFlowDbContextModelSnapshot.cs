@@ -60,6 +60,39 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_events", (string)null);
                 });
 
+            modelBuilder.Entity("MediFlow.Domain.Catalogue.Medicine", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<Guid>("CategoryId").HasColumnType("uuid");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");
+                    b.Property<string>("DosageForm").IsRequired().HasMaxLength(80).HasColumnType("character varying(80)");
+                    b.Property<string>("GenericName").HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<bool>("IsActive").HasColumnType("boolean");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(160).HasColumnType("character varying(160)");
+                    b.Property<decimal>("ReorderLevel").HasPrecision(18, 3).HasColumnType("numeric(18,3)");
+                    b.Property<bool>("RequiresPrescription").HasColumnType("boolean");
+                    b.Property<string>("SellingUnit").IsRequired().HasMaxLength(40).HasColumnType("character varying(40)");
+                    b.Property<string>("Strength").HasMaxLength(80).HasColumnType("character varying(80)");
+                    b.HasKey("Id");
+                    b.HasIndex("CategoryId");
+                    b.HasIndex("GenericName");
+                    b.HasIndex("Name");
+                    b.ToTable("medicines", (string)null);
+                });
+
+            modelBuilder.Entity("MediFlow.Domain.Catalogue.MedicineCategory", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("timestamp with time zone");
+                    b.Property<string>("Description").HasMaxLength(500).HasColumnType("character varying(500)");
+                    b.Property<bool>("IsActive").HasColumnType("boolean");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+                    b.Property<string>("NormalizedName").IsRequired().HasMaxLength(100).HasColumnType("character varying(100)");
+                    b.HasKey("Id");
+                    b.HasIndex("NormalizedName").IsUnique();
+                    b.ToTable("medicine_categories", (string)null);
+                });
+
             modelBuilder.Entity("MediFlow.Domain.Identity.PermissionGrant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -282,6 +315,17 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                             RoleId = new Guid("33333333-3333-3333-3333-333333333333"),
                             PermissionId = new Guid("a0000000-0000-0000-0000-000000000008")
                         });
+                });
+
+            modelBuilder.Entity("MediFlow.Domain.Catalogue.Medicine", b =>
+                {
+                    b.HasOne("MediFlow.Domain.Catalogue.MedicineCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("MediFlow.Domain.Identity.User", b =>
