@@ -1,3 +1,4 @@
+using MediFlow.Application.Auditing;
 using MediFlow.Application.Catalogue;
 using MediFlow.Application.Clinical;
 using MediFlow.Application.Identity;
@@ -5,6 +6,7 @@ using MediFlow.Application.Inventory;
 using MediFlow.Application.Reports;
 using MediFlow.Application.Returns;
 using MediFlow.Application.Sales;
+using MediFlow.Infrastructure.Auditing;
 using MediFlow.Infrastructure.Catalogue;
 using MediFlow.Infrastructure.Clinical;
 using MediFlow.Infrastructure.Identity;
@@ -32,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<ISalesService, SalesService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IAuditService, AuditService>();
         return services;
     }
 }

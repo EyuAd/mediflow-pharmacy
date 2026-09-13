@@ -18,4 +18,9 @@ public sealed class ReportsController(IReportService reportService, TimeProvider
         try { return Ok(await reportService.GetFinancialReportAsync(from ?? today, to ?? today, cancellationToken)); }
         catch (ArgumentException exception) { return BadRequest(new ValidationProblemDetails(new Dictionary<string, string[]> { ["dateRange"] = [exception.Message] })); }
     }
+
+    [HttpGet("inventory")]
+    [Authorize(Policy = PermissionCodes.ReportsFinancialView)]
+    public async Task<ActionResult<InventoryReport>> Inventory(CancellationToken cancellationToken) =>
+        Ok(await reportService.GetInventoryReportAsync(cancellationToken));
 }

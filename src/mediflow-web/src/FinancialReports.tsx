@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { reportsApi, type FinancialReport } from './api'
+import { reportsApi, type FinancialReport, type InventoryReport } from './api'
 
 const today = () => { const value = new Date(); value.setMinutes(value.getMinutes() - value.getTimezoneOffset()); return value.toISOString().slice(0, 10) }
 const methodLabels: Record<string, string> = { Cash: 'Cash', Card: 'Card', BankTransfer: 'Bank transfer', MobilePayment: 'Mobile payment', CustomerCredit: 'Customer credit' }
@@ -8,11 +8,12 @@ export function FinancialReports() {
   const [from, setFrom] = useState(today())
   const [to, setTo] = useState(today())
   const [report, setReport] = useState<FinancialReport | null>(null)
+  const [inventory, setInventory] = useState<InventoryReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const load = useCallback(async () => {
     setLoading(true); setError('')
-    try { setReport(await reportsApi.financial(from, to)) }
+    try { const [financial, operational] = await Promise.all([reportsApi.financial(from, to), reportsApi.inventory()]); setReport(financial); setInventory(operational) }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load financial report.') }
     finally { setLoading(false) }
   }, [from, to])
@@ -41,6 +42,10 @@ export function FinancialReports() {
       </div>
       <section className="sales-detail"><h3>Completed sales detail</h3><div className="table-wrap"><table><thead><tr><th>Receipt</th><th>Completed</th><th>Customer</th><th>Cashier</th><th>Gross</th><th>Returns</th><th>Net</th><th>Est. profit</th></tr></thead><tbody>{report.sales.map((item) => <tr key={item.saleId}><td>{item.receiptNumber}</td><td>{new Date(item.completedAtUtc).toLocaleString()}</td><td>{item.patientName || 'Walk-in'}</td><td>{item.cashierName}</td><td>{money(item.grossMinor)}</td><td>{money(item.returnsMinor)}</td><td>{money(item.netMinor)}</td><td>{money(item.estimatedProfitMinor)}</td></tr>)}</tbody></table>{report.sales.length === 0 && <p className="table-message">No completed sales in this period.</p>}</div></section>
       <section className="sales-detail"><h3>Executed returns detail</h3><div className="table-wrap"><table><thead><tr><th>Receipt</th><th>Executed</th><th>Reason</th><th>Cashier</th><th>Method</th><th>Reference</th><th>Refund</th></tr></thead><tbody>{report.returns.map((item) => <tr key={item.returnId}><td>{item.receiptNumber}</td><td>{new Date(item.executedAtUtc).toLocaleString()}</td><td>{item.reason}</td><td>{item.executedBy}</td><td>{methodLabels[item.refundMethod] || item.refundMethod}</td><td>{item.reference || '—'}</td><td>{money(item.refundMinor)}</td></tr>)}</tbody></table>{report.returns.length === 0 && <p className="table-message">No returns executed in this period.</p>}</div></section>
+      {inventory && <section className="operational-report"><h2>Current inventory health</h2><div className="metric-grid"><article><span>Stock cost value</span><strong>{money(inventory.inventoryCostMinor)}</strong><small>{inventory.batchCount} stocked batches</small></article><article><span>Potential retail</span><strong>{money(inventory.potentialRetailMinor)}</strong><small>At current batch prices</small></article><article className="primary-metric"><span>Potential margin</span><strong>{money(inventory.potentialMarginMinor)}</strong><small>Before operating costs</small></article><article><span>Expired stock cost</span><strong>{money(inventory.expiredCostMinor)}</strong><small>Requires attention</small></article></div>
+        <div className="report-columns"><section><h3>Low-stock medicines</h3><div className="table-wrap"><table><thead><tr><th>Medicine</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder level</th></tr></thead><tbody>{inventory.lowStockItems.map((item) => <tr key={item.medicineId}><td>{item.medicineName}<span className="cell-note">{item.strength || '—'}</span></td><td>{item.quantityOnHand}</td><td>{item.reservedQuantity}</td><td>{item.availableQuantity}</td><td>{item.reorderLevel}</td></tr>)}</tbody></table>{inventory.lowStockItems.length === 0 && <p className="table-message">No medicines are below their reorder level.</p>}</div></section>
+        <section><h3>Expiry risk — next 90 days</h3><div className="table-wrap"><table><thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Quantity</th><th>Cost value</th></tr></thead><tbody>{inventory.expiryRiskItems.map((item) => <tr key={item.batchId}><td>{item.medicineName}</td><td>{item.batchNumber}</td><td><span className={item.isExpired ? 'pill danger' : 'pill warning'}>{item.expiryDate}</span></td><td>{item.quantityOnHand}</td><td>{money(item.costValueMinor)}</td></tr>)}</tbody></table>{inventory.expiryRiskItems.length === 0 && <p className="table-message">No stocked batches expire within 90 days.</p>}</div></section></div>
+      </section>}
       <footer className="report-note">Estimated profit uses the purchase cost saved against each sold batch. Tax is excluded until the pharmacy’s tax requirements are approved.</footer>
     </div>}
   </section>

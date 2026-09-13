@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MediFlow.Infrastructure.Reports;
 
-public sealed class ReportService(MediFlowDbContext dbContext) : IReportService
+public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider timeProvider) : IReportService
 {
     private static readonly TimeZoneInfo PharmacyTimeZone = ResolvePharmacyTimeZone();
 
@@ -88,6 +88,47 @@ public sealed class ReportService(MediFlowDbContext dbContext) : IReportService
         return new FinancialReport(startDate, endDate, "ETB", sales.Count, gross, returnTotal, gross - returnTotal,
             cashCollected, creditReceivedToEnd - creditRefundedToEnd, estimatedCost, gross - returnTotal - estimatedCost,
             methods, daily, rows, returnRows);
+    }
+
+    public async Task<InventoryReport> GetInventoryReportAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, PharmacyTimeZone));
+        var riskDate = today.AddDays(90);
+        var batches = await (from batch in dbContext.MedicineBatches.AsNoTracking()
+                             join medicine in dbContext.Medicines on batch.MedicineId equals medicine.Id
+                             join purchaseItem in dbContext.PurchaseItems on batch.Id equals purchaseItem.BatchId
+                             select new
+                             {
+                                 Batch = batch,
+                                 MedicineName = medicine.Name,
+                                 medicine.Strength,
+                                 medicine.ReorderLevel,
+                                 purchaseItem.UnitCostMinor,
+                                 OnHand = dbContext.StockMovements.Where(item => item.BatchId == batch.Id).Sum(item => item.QuantityDelta),
+                                 Reserved = (from allocation in dbContext.SaleItemAllocations
+                                             join saleItem in dbContext.SaleItems on allocation.SaleItemId equals saleItem.Id
+                                             join sale in dbContext.Sales on saleItem.SaleId equals sale.Id
+                                             where allocation.BatchId == batch.Id && sale.Status == SaleStatuses.Submitted
+                                             select allocation.Quantity).Sum(),
+                             }).ToListAsync(cancellationToken);
+        var medicineGroups = batches.GroupBy(item => new { item.Batch.MedicineId, item.MedicineName, item.Strength, item.ReorderLevel });
+        var lowStock = medicineGroups.Select(group =>
+        {
+            var onHand = group.Sum(item => item.OnHand);
+            var reserved = group.Sum(item => item.Reserved);
+            return new LowStockItem(group.Key.MedicineId, group.Key.MedicineName, group.Key.Strength, onHand, reserved,
+                onHand - reserved, group.Key.ReorderLevel);
+        }).Where(item => item.AvailableQuantity <= item.ReorderLevel).OrderBy(item => item.AvailableQuantity).ToArray();
+        var expiry = batches.Where(item => item.OnHand > 0 && item.Batch.ExpiryDate <= riskDate).OrderBy(item => item.Batch.ExpiryDate)
+            .Select(item => new ExpiryRiskItem(item.Batch.Id, item.MedicineName, item.Batch.BatchNumber, item.Batch.ExpiryDate,
+                item.OnHand, Cost(item.OnHand, item.UnitCostMinor), Cost(item.OnHand, item.Batch.SellingPriceMinor), item.Batch.ExpiryDate < today)).ToArray();
+        var positive = batches.Where(item => item.OnHand > 0).ToArray();
+        var inventoryCost = positive.Sum(item => Cost(item.OnHand, item.UnitCostMinor));
+        var retail = positive.Sum(item => Cost(item.OnHand, item.Batch.SellingPriceMinor));
+        return new InventoryReport(now, "ETB", medicineGroups.Count(), positive.Length, positive.Sum(item => item.OnHand),
+            inventoryCost, retail, retail - inventoryCost, expiry.Where(item => item.IsExpired).Sum(item => item.CostValueMinor),
+            lowStock, expiry);
     }
 
     private static long Cost(decimal quantity, long unitCostMinor) => checked((long)decimal.Round(quantity * unitCostMinor, 0, MidpointRounding.AwayFromZero));

@@ -13,6 +13,8 @@ completion, stock deduction, print-ready numbered receipts, and an append-only
 administrator stock-adjustment ledger, and a two-role sale-return workflow.
 The administrator financial dashboard reconciles completed sales, refunds,
 collections, customer credit, batch costs, and estimated gross profit.
+Operational reporting adds inventory valuation, potential margin, low-stock and
+90-day expiry risk, while the protected audit viewer provides traceability.
 
 ## Confirmed deployment model
 
@@ -127,6 +129,9 @@ entries. Repeated or concurrent returns cannot exceed the original sold quantity
 
 Financial reports use the Ethiopia pharmacy day boundary, support up to 367 days,
 and provide a print-optimized summary and transaction detail. Tax remains excluded.
+
+- `GET /api/reports/inventory` (`reports.financial.view` permission required)
+- `GET /api/audit` (`audit.view` permission required)
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

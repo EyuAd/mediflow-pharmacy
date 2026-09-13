@@ -44,6 +44,8 @@ export type ReturnableItemSummary = { saleItemId: string; medicineName: string; 
 export type ReturnableSaleSummary = { saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; totalMinor: number; currency: string; items: ReturnableItemSummary[] }
 export type SaleReturnSummary = { id: string; saleId: string; receiptNumber: string; status: string; reason: string; refundTotalMinor: number; currency: string; approvedBy: string; approvedAtUtc: string; executedBy: string | null; executedAtUtc: string | null; items: Array<{ saleItemId: string; medicineName: string; quantity: number; refundMinor: number }> }
 export type FinancialReport = { from: string; to: string; currency: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number; cashCollectedMinor: number; outstandingCreditMinor: number; estimatedCostMinor: number; estimatedGrossProfitMinor: number; paymentMethods: Array<{ method: string; receivedMinor: number; refundedMinor: number; netCollectedMinor: number }>; dailyTotals: Array<{ date: string; saleCount: number; grossSalesMinor: number; returnsMinor: number; netRevenueMinor: number }>; sales: Array<{ saleId: string; receiptNumber: string; completedAtUtc: string; patientName: string | null; cashierName: string; grossMinor: number; returnsMinor: number; netMinor: number; estimatedCostMinor: number; estimatedProfitMinor: number }>; returns: Array<{ returnId: string; receiptNumber: string; executedAtUtc: string; reason: string; executedBy: string; refundMethod: string; reference: string | null; refundMinor: number }> }
+export type InventoryReport = { generatedAtUtc: string; currency: string; medicineCount: number; batchCount: number; totalUnitsOnHand: number; inventoryCostMinor: number; potentialRetailMinor: number; potentialMarginMinor: number; expiredCostMinor: number; lowStockItems: Array<{ medicineId: string; medicineName: string; strength: string | null; quantityOnHand: number; reservedQuantity: number; availableQuantity: number; reorderLevel: number }>; expiryRiskItems: Array<{ batchId: string; medicineName: string; batchNumber: string; expiryDate: string; quantityOnHand: number; costValueMinor: number; retailValueMinor: number; isExpired: boolean }> }
+export type AuditEntrySummary = { id: string; actorUserId: string | null; actorName: string; action: string; entityType: string; entityId: string; reason: string | null; occurredAtUtc: string }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -136,4 +138,9 @@ export const returnsApi = {
 
 export const reportsApi = {
   financial: (from: string, to: string) => request<FinancialReport>(`/api/reports/financial?${new URLSearchParams({ from, to })}`),
+  inventory: () => request<InventoryReport>('/api/reports/inventory'),
+}
+
+export const auditApi = {
+  list: (search = '', from = '', to = '') => request<AuditEntrySummary[]>(`/api/audit?${new URLSearchParams({ search, from, to })}`),
 }
