@@ -1,6 +1,7 @@
 using System.Data;
 using MediFlow.Application.Sales;
 using MediFlow.Domain.Auditing;
+using MediFlow.Domain.Inventory;
 using MediFlow.Domain.Sales;
 using MediFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -129,6 +130,91 @@ public sealed class SalesService(MediFlowDbContext dbContext, TimeProvider timeP
         var ids = await dbContext.Sales.AsNoTracking().Where(item => item.Status == SaleStatuses.Submitted)
             .OrderBy(item => item.SubmittedAtUtc).Select(item => item.Id).Take(100).ToListAsync(cancellationToken);
         return await SummariesAsync(ids, cancellationToken);
+    }
+
+    public async Task<ReceiptDetails> CompleteSaleAsync(Guid saleId, CompleteSaleRequest request, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        if (request.IdempotencyKey == Guid.Empty) throw new ArgumentException("A payment idempotency key is required.");
+        if (request.Payments is null || request.Payments.Count is < 1 or > 10) throw new ArgumentException("Provide 1 to 10 payment lines.");
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var sale = await dbContext.Sales.SingleOrDefaultAsync(item => item.Id == saleId, cancellationToken)
+            ?? throw new KeyNotFoundException("Sale was not found.");
+        if (sale.Status == SaleStatuses.Completed && sale.CompletionKey == request.IdempotencyKey)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return await GetReceiptAsync(saleId, cancellationToken);
+        }
+
+        if (sale.Status != SaleStatuses.Submitted) throw new InvalidOperationException("Only a submitted sale can receive payment.");
+        if (request.Payments.Any(item => item.AmountMinor <= 0)) throw new ArgumentException("Every payment amount must be greater than zero.");
+        long paymentTotal;
+        try
+        {
+            paymentTotal = request.Payments.Aggregate(0L, (total, payment) => checked(total + payment.AmountMinor));
+        }
+        catch (OverflowException exception)
+        {
+            throw new ArgumentException("Payment total is too large.", exception);
+        }
+
+        if (paymentTotal != sale.TotalMinor) throw new ArgumentException("Payment total must exactly equal the sale total.");
+        if (request.Payments.Any(item => item.Method == PaymentMethods.CustomerCredit) && !sale.PatientId.HasValue)
+            throw new ArgumentException("Customer credit requires an identified patient.");
+        if (request.Payments.Any(item => item.Method != PaymentMethods.Cash && string.IsNullOrWhiteSpace(item.Reference)))
+            throw new ArgumentException("Card, transfer, mobile, and credit payments require a reference.");
+
+        var allocations = await (from allocation in dbContext.SaleItemAllocations
+                                 join item in dbContext.SaleItems on allocation.SaleItemId equals item.Id
+                                 where item.SaleId == sale.Id
+                                 select allocation).ToListAsync(cancellationToken);
+        if (allocations.Count == 0) throw new InvalidOperationException("The submitted sale has no stock reservations.");
+        foreach (var batchGroup in allocations.GroupBy(item => item.BatchId))
+        {
+            var onHand = await dbContext.StockMovements.Where(item => item.BatchId == batchGroup.Key)
+                .SumAsync(item => item.QuantityDelta, cancellationToken);
+            if (onHand < batchGroup.Sum(item => item.Quantity))
+                throw new InvalidOperationException("Reserved stock is no longer available. An administrator must review this sale.");
+        }
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var sequence = await dbContext.Database.SqlQueryRaw<long>("SELECT nextval('receipt_number_sequence') AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        var receiptNumber = $"MF-{now:yyyyMMdd}-{sequence:000000}";
+        foreach (var allocation in allocations)
+            dbContext.StockMovements.Add(new StockMovement(Guid.NewGuid(), allocation.BatchId, -allocation.Quantity,
+                "Sale", "Sale", sale.Id, actorUserId, now));
+        foreach (var input in request.Payments)
+            dbContext.Payments.Add(new Payment(Guid.NewGuid(), sale.Id, input.Method, input.AmountMinor, sale.Currency,
+                input.Reference, actorUserId, now));
+        sale.Complete(actorUserId, receiptNumber, request.IdempotencyKey, now);
+        AddAudit(actorUserId, "sale.payment_completed", sale.Id, null, now);
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.SerializationFailure)
+        {
+            throw new InvalidOperationException("The sale changed while payment was completed. Check the queue before retrying.", exception);
+        }
+
+        return await GetReceiptAsync(sale.Id, cancellationToken);
+    }
+
+    public async Task<ReceiptDetails> GetReceiptAsync(Guid saleId, CancellationToken cancellationToken)
+    {
+        var header = await (from sale in dbContext.Sales.AsNoTracking()
+                            join cashier in dbContext.Users on sale.CashierUserId equals cashier.Id
+                            where sale.Id == saleId && sale.Status == SaleStatuses.Completed
+                            select new { sale.ReceiptNumber, sale.CompletedAtUtc, CashierName = cashier.FullName }).SingleOrDefaultAsync(cancellationToken)
+            ?? throw new KeyNotFoundException("Completed sale receipt was not found.");
+        var payments = await dbContext.Payments.AsNoTracking().Where(item => item.SaleId == saleId).OrderBy(item => item.ReceivedAtUtc)
+            .Select(item => new PaymentSummary(item.Method, item.AmountMinor, item.Currency, item.Reference, item.ReceivedAtUtc))
+            .ToListAsync(cancellationToken);
+        return new ReceiptDetails(header.ReceiptNumber!, header.CompletedAtUtc!.Value, header.CashierName,
+            await GetSummaryAsync(saleId, cancellationToken), payments);
     }
 
     private async Task<SaleSummary> GetSummaryAsync(Guid id, CancellationToken cancellationToken) =>

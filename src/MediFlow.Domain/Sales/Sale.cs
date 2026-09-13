@@ -4,6 +4,7 @@ public static class SaleStatuses
 {
     public const string Draft = "Draft";
     public const string Submitted = "Submitted";
+    public const string Completed = "Completed";
 }
 
 public sealed class Sale
@@ -31,6 +32,10 @@ public sealed class Sale
     public string Currency { get; private set; } = string.Empty;
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? SubmittedAtUtc { get; private set; }
+    public Guid? CashierUserId { get; private set; }
+    public string? ReceiptNumber { get; private set; }
+    public Guid? CompletionKey { get; private set; }
+    public DateTime? CompletedAtUtc { get; private set; }
 
     public void Submit(long totalMinor, string currency, DateTime submittedAtUtc)
     {
@@ -41,6 +46,19 @@ public sealed class Sale
         Currency = currency.ToUpperInvariant();
         SubmittedAtUtc = Utc(submittedAtUtc);
         Status = SaleStatuses.Submitted;
+    }
+
+    public void Complete(Guid cashierUserId, string receiptNumber, Guid completionKey, DateTime completedAtUtc)
+    {
+        if (Status != SaleStatuses.Submitted) throw new InvalidOperationException("Only a submitted sale can be completed.");
+        if (cashierUserId == Guid.Empty || completionKey == Guid.Empty) throw new ArgumentException("Payment completion identity is incomplete.");
+        var receipt = receiptNumber?.Trim() ?? string.Empty;
+        if (receipt.Length is < 1 or > 40) throw new ArgumentException("Receipt number is invalid.", nameof(receiptNumber));
+        CashierUserId = cashierUserId;
+        ReceiptNumber = receipt;
+        CompletionKey = completionKey;
+        CompletedAtUtc = Utc(completedAtUtc);
+        Status = SaleStatuses.Completed;
     }
 
     private static DateTime Utc(DateTime value) => value.Kind == DateTimeKind.Utc ? value : value.ToUniversalTime();

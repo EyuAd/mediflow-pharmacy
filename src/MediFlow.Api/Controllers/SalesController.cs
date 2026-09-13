@@ -68,6 +68,42 @@ public sealed class SalesController(ISalesService salesService) : ControllerBase
     public async Task<ActionResult<IReadOnlyCollection<SaleSummary>>> ListCashierQueue(CancellationToken cancellationToken) =>
         Ok(await salesService.ListCashierQueueAsync(cancellationToken));
 
+    [HttpPost("sales/{saleId:guid}/complete-payment")]
+    [Authorize(Policy = PermissionCodes.PaymentsReceive)]
+    public async Task<ActionResult<ReceiptDetails>> CompletePayment(Guid saleId, CompleteSaleRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await salesService.CompleteSaleAsync(saleId, request, CurrentUserId(), cancellationToken));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ArgumentException exception)
+        {
+            return ValidationError(exception.Message);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new ProblemDetails { Title = "Payment cannot be completed", Detail = exception.Message, Status = StatusCodes.Status409Conflict });
+        }
+    }
+
+    [HttpGet("sales/{saleId:guid}/receipt")]
+    [Authorize(Policy = PermissionCodes.PaymentsReceive)]
+    public async Task<ActionResult<ReceiptDetails>> GetReceipt(Guid saleId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await salesService.GetReceiptAsync(saleId, cancellationToken));
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+    }
+
     private Guid CurrentUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private BadRequestObjectResult ValidationError(string message) => BadRequest(new ValidationProblemDetails(

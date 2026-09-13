@@ -5,10 +5,11 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Pharmacist-to-cashier handoff phase. The solution contains secure authentication,
+Cashier payment and receipt phase. The solution contains secure authentication,
 catalogue and inventory management, atomic purchase receiving, batch stock,
 privacy-aware optional clinical records, and sale submission with FEFO stock
-reservations and audited prescription-warning overrides.
+reservations, audited prescription-warning overrides, atomic split-payment
+completion, stock deduction, and print-ready numbered receipts.
 
 ## Confirmed deployment model
 
@@ -96,10 +97,12 @@ npm run build
 - `POST /api/sales/drafts` (`sales.prepare` permission required)
 - `POST /api/sales/{id}/submit` (`sales.submit` permission required)
 - `GET /api/sales/queue` (`payments.receive` permission required)
+- `POST /api/sales/{id}/complete-payment` (`payments.receive` permission required)
+- `GET /api/sales/{id}/receipt` (`payments.receive` permission required)
 
 Submitting a draft reserves unexpired stock in earliest-expiry-first order inside
-a serializable database transaction. Stock is deducted only when the cashier
-completes payment in the next implementation slice.
+a serializable database transaction. Completing payment creates immutable payment
+and stock-ledger entries and a unique receipt number in that same transaction.
 
 Passwords use Argon2id with a unique random salt. Authentication cookies are
 HTTP-only and SameSite Strict. Five failed attempts temporarily lock an account.

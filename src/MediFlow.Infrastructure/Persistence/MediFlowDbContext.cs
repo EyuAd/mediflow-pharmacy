@@ -48,6 +48,8 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<PrescriptionOverride> PrescriptionOverrides => Set<PrescriptionOverride>();
 
+    public DbSet<Payment> Payments => Set<Payment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureUsers(modelBuilder);
@@ -68,10 +70,14 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         sales.HasKey(item => item.Id);
         sales.Property(item => item.Status).HasMaxLength(24).IsRequired();
         sales.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        sales.Property(item => item.ReceiptNumber).HasMaxLength(40);
         sales.HasOne<User>().WithMany().HasForeignKey(item => item.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
         sales.HasOne<Patient>().WithMany().HasForeignKey(item => item.PatientId).OnDelete(DeleteBehavior.Restrict);
         sales.HasOne<Prescription>().WithMany().HasForeignKey(item => item.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
         sales.HasIndex(item => new { item.Status, item.CreatedAtUtc });
+        sales.HasIndex(item => item.ReceiptNumber).IsUnique();
+        sales.HasIndex(item => item.CompletionKey).IsUnique();
+        sales.HasOne<User>().WithMany().HasForeignKey(item => item.CashierUserId).OnDelete(DeleteBehavior.Restrict);
 
         var items = modelBuilder.Entity<SaleItem>();
         items.ToTable("sale_items");
@@ -98,6 +104,18 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         overrides.HasOne<Medicine>().WithMany().HasForeignKey(item => item.MedicineId).OnDelete(DeleteBehavior.Restrict);
         overrides.HasOne<User>().WithMany().HasForeignKey(item => item.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
         overrides.HasIndex(item => item.SaleId);
+
+        var payments = modelBuilder.Entity<Payment>();
+        payments.ToTable("payments");
+        payments.HasKey(item => item.Id);
+        payments.Property(item => item.Method).HasMaxLength(40).IsRequired();
+        payments.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        payments.Property(item => item.Reference).HasMaxLength(120);
+        payments.HasOne<Sale>().WithMany().HasForeignKey(item => item.SaleId).OnDelete(DeleteBehavior.Restrict);
+        payments.HasOne<User>().WithMany().HasForeignKey(item => item.ReceivedByUserId).OnDelete(DeleteBehavior.Restrict);
+        payments.HasIndex(item => item.SaleId);
+
+        modelBuilder.HasSequence<long>("receipt_number_sequence").StartsAt(1).IncrementsBy(1);
     }
 
     private static void ConfigureClinical(ModelBuilder modelBuilder)

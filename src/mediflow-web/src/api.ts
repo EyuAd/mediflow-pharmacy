@@ -37,6 +37,8 @@ export type PrescriptionDetails = { prescription: PrescriptionSummary; notes: st
 export type CreatePrescriptionInput = { patientId: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; notes: string | null; items: Array<{ medicineId: string; dosage: string | null; frequency: string | null; duration: string | null; instructions: string | null }> }
 export type SaleItemSummary = { id: string; medicineId: string; medicineName: string; quantity: number; lineTotalMinor: number }
 export type SaleSummary = { id: string; status: string; pharmacistUserId: string; pharmacistName: string; patientId: string | null; patientName: string | null; prescriptionId: string | null; createdAtUtc: string; submittedAtUtc: string | null; totalMinor: number; currency: string; items: SaleItemSummary[] }
+export type PaymentSummary = { method: string; amountMinor: number; currency: string; reference: string | null; receivedAtUtc: string }
+export type ReceiptDetails = { receiptNumber: string; completedAtUtc: string; cashierName: string; sale: SaleSummary; payments: PaymentSummary[] }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -113,4 +115,7 @@ export const salesApi = {
   submit: (id: string, overrides: Array<{ medicineId: string; reason: string }>) =>
     request<SaleSummary>(`/api/sales/${id}/submit`, { method: 'POST', body: JSON.stringify({ overrides }) }),
   listQueue: () => request<SaleSummary[]>('/api/sales/queue'),
+  completePayment: (id: string, input: { idempotencyKey: string; payments: Array<{ method: string; amountMinor: number; reference: string | null }> }) =>
+    request<ReceiptDetails>(`/api/sales/${id}/complete-payment`, { method: 'POST', body: JSON.stringify(input) }),
+  getReceipt: (id: string) => request<ReceiptDetails>(`/api/sales/${id}/receipt`),
 }

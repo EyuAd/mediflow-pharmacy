@@ -22,6 +22,8 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("receipt_number_sequence");
+
             modelBuilder.Entity("MediFlow.Domain.Auditing.AuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -782,6 +784,48 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("MediFlow.Domain.Sales.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReceivedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReceivedByUserId");
+
+                    b.HasIndex("SaleId");
+
+                    b.ToTable("payments", (string)null);
+                });
+
             modelBuilder.Entity("MediFlow.Domain.Sales.PrescriptionOverride", b =>
                 {
                     b.Property<Guid>("Id")
@@ -822,6 +866,15 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CashierUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CompletionKey")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -840,6 +893,10 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PrescriptionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ReceiptNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -853,11 +910,19 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CashierUserId");
+
+                    b.HasIndex("CompletionKey")
+                        .IsUnique();
+
                     b.HasIndex("PatientId");
 
                     b.HasIndex("PharmacistUserId");
 
                     b.HasIndex("PrescriptionId");
+
+                    b.HasIndex("ReceiptNumber")
+                        .IsUnique();
 
                     b.HasIndex("Status", "CreatedAtUtc");
 
@@ -1062,6 +1127,21 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.Navigation("Batch");
                 });
 
+            modelBuilder.Entity("MediFlow.Domain.Sales.Payment", b =>
+                {
+                    b.HasOne("MediFlow.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MediFlow.Domain.Sales.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MediFlow.Domain.Sales.PrescriptionOverride", b =>
                 {
                     b.HasOne("MediFlow.Domain.Catalogue.Medicine", null)
@@ -1085,6 +1165,11 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MediFlow.Domain.Sales.Sale", b =>
                 {
+                    b.HasOne("MediFlow.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CashierUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MediFlow.Domain.Clinical.Patient", null)
                         .WithMany()
                         .HasForeignKey("PatientId")
