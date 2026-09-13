@@ -28,11 +28,11 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
   return (
     <main className="login-layout">
       <section className="brand-panel">
-        <p className="eyebrow">Offline pharmacy operations</p>
+        <p className="eyebrow">Pharmacy Management System</p>
         <h1>MediFlow Pharmacy</h1>
         <p>Dispensing, payments, inventory, and reporting on your private pharmacy network.</p>
         <div className="network-badge">
-          <span /> Local server
+          <span /> Pharmacy Management System
         </div>
       </section>
       <section className="login-panel" aria-labelledby="sign-in-title">

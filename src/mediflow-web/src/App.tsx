@@ -190,7 +190,7 @@ function App() {
       <main className="workspace">
         <header>
           <div>
-            <p className="eyebrow">Local pharmacy server</p>
+            <p className="eyebrow">Pharmacy Management System</p>
             <h1>Good day, {user.fullName.split(' ')[0]}</h1>
           </div>
           <span className="server-status">
