@@ -84,6 +84,16 @@ PostgreSQL 18 must be installed before applying the initial migration. Keep the
 connection string in local configuration or environment secrets and never commit
 database passwords to Git.
 
+Create the first administrator only on a trusted server after placing its values
+in secure configuration, then run:
+
+```powershell
+dotnet run --project src/MediFlow.Api -- --bootstrap-admin
+```
+
+The command applies pending migrations and refuses to create another bootstrap
+administrator after any user exists.
+
 ## Planning documents
 
 - [Product requirements](docs/product-requirements.md)

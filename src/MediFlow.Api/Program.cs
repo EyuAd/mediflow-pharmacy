@@ -1,7 +1,10 @@
 using MediFlow.Api.Security;
+using MediFlow.Application.Identity;
 using MediFlow.Domain.Identity;
 using MediFlow.Infrastructure;
+using MediFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +43,36 @@ builder.Services.AddAuthorization(options =>
 });
 
 var app = builder.Build();
+
+if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MediFlowDbContext>();
+    await dbContext.Database.MigrateAsync();
+
+    if (await dbContext.Users.AnyAsync())
+    {
+        Console.WriteLine("Administrator bootstrap skipped because a user already exists.");
+        return;
+    }
+
+    var username = configuration["BootstrapAdmin:Username"];
+    var fullName = configuration["BootstrapAdmin:FullName"];
+    var password = configuration["BootstrapAdmin:Password"];
+    if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(password))
+    {
+        throw new InvalidOperationException("BootstrapAdmin username, full name, and password must be supplied through secure configuration.");
+    }
+
+    var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+    await identityService.CreateUserAsync(
+        new CreateUserRequest(username, fullName, password, RoleNames.Admin),
+        Guid.Empty,
+        CancellationToken.None);
+    Console.WriteLine("Initial MediFlow administrator created successfully.");
+    return;
+}
 
 if (app.Environment.IsDevelopment())
 {
