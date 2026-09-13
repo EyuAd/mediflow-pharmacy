@@ -9,7 +9,8 @@ Cashier payment and receipt phase. The solution contains secure authentication,
 catalogue and inventory management, atomic purchase receiving, batch stock,
 privacy-aware optional clinical records, and sale submission with FEFO stock
 reservations, audited prescription-warning overrides, atomic split-payment
-completion, stock deduction, and print-ready numbered receipts.
+completion, stock deduction, print-ready numbered receipts, and an append-only
+administrator stock-adjustment ledger.
 
 ## Confirmed deployment model
 
@@ -82,6 +83,8 @@ npm run build
 - `GET /api/purchases` (`purchases.manage` permission required)
 - `POST /api/purchases/receive` (`purchases.manage` permission required)
 - `GET /api/stock/batches` (`stock.view` permission required)
+- `GET /api/stock/adjustments` (`stock.adjust` permission required)
+- `POST /api/stock/adjustments` (`stock.adjust` permission required)
 
 ## Clinical endpoints
 

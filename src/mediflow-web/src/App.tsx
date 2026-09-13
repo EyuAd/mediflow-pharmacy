@@ -36,6 +36,7 @@ function App() {
   const canManageClinical = user.permissions.includes('patients.manage') && user.permissions.includes('prescriptions.manage')
   const canPrepareSales = user.permissions.includes('sales.prepare')
   const canReceivePayments = user.permissions.includes('payments.receive')
+  const canAdjustStock = user.permissions.includes('stock.adjust')
   return (
     <div className="application-shell">
       <aside>
@@ -64,7 +65,7 @@ function App() {
         {view === 'catalogue' && canViewCatalogue && <Catalogue canManage={canManageCatalogue} />}
         {view === 'dispensing' && canPrepareSales && <Dispensing />}
         {view === 'queue' && canReceivePayments && <CashierQueue />}
-        {view === 'stock' && canViewCatalogue && <StockView />}
+        {view === 'stock' && canViewCatalogue && <StockView canAdjust={canAdjustStock} />}
         {view === 'purchases' && canManagePurchases && <Purchasing />}
         {view === 'clinical' && canManageClinical && <ClinicalRecords />}
         {view === 'users' && canManageUsers && <div id="users"><UserManagement /></div>}

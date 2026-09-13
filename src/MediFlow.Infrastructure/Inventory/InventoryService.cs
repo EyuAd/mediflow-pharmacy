@@ -1,8 +1,11 @@
+using System.Data;
 using MediFlow.Application.Inventory;
 using MediFlow.Domain.Auditing;
 using MediFlow.Domain.Inventory;
+using MediFlow.Domain.Sales;
 using MediFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MediFlow.Infrastructure.Inventory;
 
@@ -106,6 +109,56 @@ public sealed class InventoryService(MediFlowDbContext dbContext, TimeProvider t
                 item.ExpiryDate < today,
                 item.ExpiryDate >= today && item.ExpiryDate <= soon))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<StockAdjustmentSummary> CreateStockAdjustmentAsync(CreateStockAdjustmentRequest request, Guid actorUserId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var batch = await dbContext.MedicineBatches.Include(item => item.Medicine)
+            .SingleOrDefaultAsync(item => item.Id == request.BatchId, cancellationToken)
+            ?? throw new ArgumentException("Selected batch was not found.");
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var adjustment = new StockAdjustment(Guid.NewGuid(), batch.Id, request.QuantityDelta, request.Reason, actorUserId, now);
+        var onHand = await dbContext.StockMovements.Where(item => item.BatchId == batch.Id)
+            .SumAsync(item => item.QuantityDelta, cancellationToken);
+        var reserved = await (from allocation in dbContext.SaleItemAllocations
+                              join saleItem in dbContext.SaleItems on allocation.SaleItemId equals saleItem.Id
+                              join sale in dbContext.Sales on saleItem.SaleId equals sale.Id
+                              where allocation.BatchId == batch.Id && sale.Status == SaleStatuses.Submitted
+                              select allocation.Quantity).SumAsync(cancellationToken);
+        if (onHand - reserved + adjustment.QuantityDelta < 0)
+            throw new InvalidOperationException("This reduction would use stock reserved for a submitted sale.");
+
+        dbContext.StockAdjustments.Add(adjustment);
+        dbContext.StockMovements.Add(new StockMovement(Guid.NewGuid(), batch.Id, adjustment.QuantityDelta,
+            "Adjustment", "StockAdjustment", adjustment.Id, actorUserId, now));
+        dbContext.AuditEvents.Add(new AuditEvent(Guid.NewGuid(), actorUserId, "stock.adjusted", "StockAdjustment",
+            adjustment.Id.ToString(), adjustment.Reason, now));
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.SerializationFailure)
+        {
+            throw new InvalidOperationException("Stock changed while the adjustment was saved. Review the balance and try again.", exception);
+        }
+
+        var actorName = await dbContext.Users.Where(item => item.Id == actorUserId).Select(item => item.FullName).SingleAsync(cancellationToken);
+        return new StockAdjustmentSummary(adjustment.Id, batch.Id, batch.Medicine.Name, batch.BatchNumber,
+            adjustment.QuantityDelta, adjustment.Reason, actorName, adjustment.OccurredAtUtc);
+    }
+
+    public async Task<IReadOnlyCollection<StockAdjustmentSummary>> ListStockAdjustmentsAsync(CancellationToken cancellationToken)
+    {
+        return await (from adjustment in dbContext.StockAdjustments.AsNoTracking()
+                      join batch in dbContext.MedicineBatches on adjustment.BatchId equals batch.Id
+                      join medicine in dbContext.Medicines on batch.MedicineId equals medicine.Id
+                      join actor in dbContext.Users on adjustment.ActorUserId equals actor.Id
+                      orderby adjustment.OccurredAtUtc descending
+                      select new StockAdjustmentSummary(adjustment.Id, batch.Id, medicine.Name, batch.BatchNumber,
+                          adjustment.QuantityDelta, adjustment.Reason, actor.FullName, adjustment.OccurredAtUtc))
+            .Take(100).ToListAsync(cancellationToken);
     }
 
     private static ValidatedLine ValidateLine(ReceivePurchaseItemRequest item, DateOnly today)

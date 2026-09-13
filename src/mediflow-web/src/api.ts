@@ -30,6 +30,7 @@ export type SaveMedicineInput = {
 export type SupplierSummary = { id: string; name: string; phone: string | null; address: string | null; isActive: boolean }
 export type PurchaseSummary = { id: string; supplierName: string; invoiceNumber: string | null; receivedAtUtc: string; totalCostMinor: number; currency: string; itemCount: number }
 export type BatchStockSummary = { batchId: string; medicineId: string; medicineName: string; strength: string | null; batchNumber: string; expiryDate: string; quantityOnHand: number; sellingPriceMinor: number; currency: string; isExpired: boolean; expiresSoon: boolean }
+export type StockAdjustmentSummary = { id: string; batchId: string; medicineName: string; batchNumber: string; quantityDelta: number; reason: string; actorName: string; occurredAtUtc: string }
 export type ReceivePurchaseInput = { supplierId: string; invoiceNumber: string | null; items: Array<{ medicineId: string; batchNumber: string; expiryDate: string; quantity: number; unitCostMinor: number; sellingPriceMinor: number }> }
 export type PatientSummary = { id: string; fullName: string | null; phone: string | null; sex: string | null; dateOfBirth: string | null; statedAgeYears: number | null; createdAtUtc: string }
 export type PrescriptionSummary = { id: string; patientId: string | null; patientName: string | null; prescriptionNumber: string | null; prescriptionDate: string | null; prescriberName: string | null; institution: string | null; createdAtUtc: string; itemCount: number }
@@ -98,6 +99,8 @@ export const inventoryApi = {
   listPurchases: () => request<PurchaseSummary[]>('/api/purchases'),
   receivePurchase: (input: ReceivePurchaseInput) => request<PurchaseSummary>('/api/purchases/receive', { method: 'POST', body: JSON.stringify(input) }),
   listBatchStock: () => request<BatchStockSummary[]>('/api/stock/batches'),
+  listAdjustments: () => request<StockAdjustmentSummary[]>('/api/stock/adjustments'),
+  createAdjustment: (input: { batchId: string; quantityDelta: number; reason: string }) => request<StockAdjustmentSummary>('/api/stock/adjustments', { method: 'POST', body: JSON.stringify(input) }),
 }
 
 export const clinicalApi = {

@@ -27,4 +27,13 @@ public sealed class InventoryTests
 
         Assert.Equal("ADDIS PHARMA", supplier.NormalizedName);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("no")]
+    public void StockAdjustmentRequiresMeaningfulReason(string reason)
+    {
+        Assert.Throws<ArgumentException>(() => new StockAdjustment(
+            Guid.NewGuid(), Guid.NewGuid(), -1, reason, Guid.NewGuid(), DateTime.UtcNow));
+    }
 }

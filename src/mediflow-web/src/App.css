@@ -123,10 +123,16 @@ th { color: #6d8179; font-size: .72rem; letter-spacing: .07em; text-transform: u
 .receipt-payments { border-top: 1px dashed #aebfb9; margin-top: 1rem; }
 .receipt-payments p { display: flex; justify-content: space-between; }
 .receipt-paper footer { border-top: 1px dashed #aebfb9; color: #71857e; font-size: .8rem; margin-top: 1.3rem; padding-top: 1rem; text-align: center; }
+.adjustment-form { align-items: end; background: #fff; border: 1px solid #dce7e2; border-radius: .85rem; display: grid; gap: 1rem; grid-template-columns: 1.4fr .6fr 1.4fr auto; margin: 1.3rem 0; padding: 1rem; }
+.adjustment-form h3 { color: #193a30; margin: 0; }
+.adjustment-form p { margin: .3rem 0 0; }
+.positive-quantity { color: #147a5b; }
+.negative-quantity { color: #a23232; }
 .sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 @media (max-width: 58rem) { .login-layout { grid-template-columns: 1fr; } .brand-panel { padding: 3rem 2rem; } .application-shell { grid-template-columns: 1fr; } aside { min-height: auto; } .account-card { margin-top: 1rem; } .user-form { grid-template-columns: 1fr 1fr; } .medicine-form { grid-template-columns: 1fr 1fr; } .compact-card { grid-template-columns: 1fr; } }
 @media (max-width: 76rem) { .purchase-line { grid-template-columns: auto 1fr 1fr; } }
 @media (max-width: 76rem) { .patient-form, .clinical-meta { grid-template-columns: 1fr 1fr; } .prescription-line { grid-template-columns: auto 1fr 1fr; } }
 @media (max-width: 58rem) { .sale-meta { grid-template-columns: 1fr; } .sale-line { grid-template-columns: auto 1fr; } }
+@media (max-width: 58rem) { .adjustment-form { grid-template-columns: 1fr; } }
 @media print { body * { visibility: hidden; } .receipt-paper, .receipt-paper * { visibility: visible; } .receipt-paper { border: 0; left: 0; margin: 0; max-width: none; padding: 0; position: absolute; top: 0; width: 100%; } }
 @media (max-width: 36rem) { .user-form { grid-template-columns: 1fr; } .welcome-banner { align-items: flex-start; flex-direction: column; gap: 1rem; } }

@@ -7,4 +7,6 @@ public interface IInventoryService
     Task<PurchaseSummary> ReceivePurchaseAsync(ReceivePurchaseRequest request, Guid actorUserId, CancellationToken cancellationToken);
     Task<IReadOnlyCollection<PurchaseSummary>> ListPurchasesAsync(CancellationToken cancellationToken);
     Task<IReadOnlyCollection<BatchStockSummary>> ListBatchStockAsync(CancellationToken cancellationToken);
+    Task<StockAdjustmentSummary> CreateStockAdjustmentAsync(CreateStockAdjustmentRequest request, Guid actorUserId, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<StockAdjustmentSummary>> ListStockAdjustmentsAsync(CancellationToken cancellationToken);
 }

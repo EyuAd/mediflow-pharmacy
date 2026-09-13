@@ -18,4 +18,10 @@ describe('Inventory views', () => {
     expect(screen.getByRole('heading', { name: 'Add supplier' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Receive a purchase' })).toBeInTheDocument()
   })
+
+  it('shows adjustment controls only when authorized', () => {
+    render(<StockView canAdjust />)
+
+    expect(screen.getByRole('heading', { name: 'Record stock adjustment' })).toBeInTheDocument()
+  })
 })

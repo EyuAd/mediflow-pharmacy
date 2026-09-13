@@ -34,6 +34,8 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
+    public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
+
     public DbSet<Patient> Patients => Set<Patient>();
 
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
@@ -199,6 +201,15 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         movements.HasOne(item => item.Batch).WithMany().HasForeignKey(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
         movements.HasIndex(item => new { item.BatchId, item.OccurredAtUtc });
         movements.HasIndex(item => new { item.ReferenceType, item.ReferenceId });
+
+        var adjustments = modelBuilder.Entity<StockAdjustment>();
+        adjustments.ToTable("stock_adjustments");
+        adjustments.HasKey(item => item.Id);
+        adjustments.Property(item => item.QuantityDelta).HasPrecision(18, 3);
+        adjustments.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
+        adjustments.HasOne<MedicineBatch>().WithMany().HasForeignKey(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
+        adjustments.HasOne<User>().WithMany().HasForeignKey(item => item.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        adjustments.HasIndex(item => item.OccurredAtUtc);
     }
 
     private static void ConfigureCatalogue(ModelBuilder modelBuilder)

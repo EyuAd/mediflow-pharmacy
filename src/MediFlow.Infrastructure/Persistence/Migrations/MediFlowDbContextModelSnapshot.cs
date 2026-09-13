@@ -705,6 +705,41 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("purchase_items", (string)null);
                 });
 
+            modelBuilder.Entity("MediFlow.Domain.Inventory.StockAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("QuantityDelta")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("OccurredAtUtc");
+
+                    b.ToTable("stock_adjustments", (string)null);
+                });
+
             modelBuilder.Entity("MediFlow.Domain.Inventory.StockMovement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1114,6 +1149,21 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.Navigation("Medicine");
 
                     b.Navigation("Purchase");
+                });
+
+            modelBuilder.Entity("MediFlow.Domain.Inventory.StockAdjustment", b =>
+                {
+                    b.HasOne("MediFlow.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MediFlow.Domain.Inventory.MedicineBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MediFlow.Domain.Inventory.StockMovement", b =>

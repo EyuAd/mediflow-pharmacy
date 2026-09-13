@@ -70,6 +70,30 @@ public sealed class InventoryController(IInventoryService inventoryService) : Co
         return Ok(await inventoryService.ListBatchStockAsync(cancellationToken));
     }
 
+    [HttpGet("stock/adjustments")]
+    [Authorize(Policy = PermissionCodes.StockAdjust)]
+    public async Task<ActionResult<IReadOnlyCollection<StockAdjustmentSummary>>> ListStockAdjustments(CancellationToken cancellationToken) =>
+        Ok(await inventoryService.ListStockAdjustmentsAsync(cancellationToken));
+
+    [HttpPost("stock/adjustments")]
+    [Authorize(Policy = PermissionCodes.StockAdjust)]
+    public async Task<ActionResult<StockAdjustmentSummary>> CreateStockAdjustment(CreateStockAdjustmentRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var created = await inventoryService.CreateStockAdjustmentAsync(request, CurrentUserId(), cancellationToken);
+            return Created($"/api/stock/adjustments/{created.Id}", created);
+        }
+        catch (ArgumentException exception)
+        {
+            return ValidationError(exception.Message);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new ProblemDetails { Title = "Stock cannot be adjusted", Detail = exception.Message, Status = StatusCodes.Status409Conflict });
+        }
+    }
+
     private Guid CurrentUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     private BadRequestObjectResult ValidationError(string message) => BadRequest(new ValidationProblemDetails(
