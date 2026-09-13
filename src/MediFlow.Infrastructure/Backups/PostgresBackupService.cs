@@ -97,7 +97,7 @@ public sealed class PostgresBackupService(
     {
         var executablePath = ResolveTool(executableName);
         var builder = new NpgsqlConnectionStringBuilder(options.ConnectionString);
-        var startInfo = new ProcessStartInfo(executablePath) { RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var startInfo = new ProcessStartInfo(executablePath) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
         if (includeConnection)
         {
@@ -112,8 +112,10 @@ public sealed class PostgresBackupService(
         }
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Could not start {executableName}.");
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         var error = await errorTask;
+        await outputTask;
         if (process.ExitCode != 0) throw new InvalidOperationException($"PostgreSQL backup tool failed: {Sanitize(error)}");
     }
 
