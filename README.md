@@ -29,6 +29,13 @@ backups; recovery itself uses a guarded offline Windows procedure.
   reporting, or backups.
 - A dedicated mini-PC and UPS are recommended for the server and network router.
 
+The production package combines the frontend and API into one self-contained
+Windows service. Its installer prepares the database, applies migrations, creates
+the initial administrator, configures Private-LAN access, and enables automatic
+startup. Updates preserve local configuration and create a verified database
+backup before replacing application files. See the
+[Windows server deployment guide](docs/windows-server-deployment.md).
+
 ## Planned stack
 
 - ASP.NET Core / .NET 10 LTS
@@ -66,6 +73,17 @@ npm run lint
 npm run test
 npm run build
 ```
+
+## Windows deployment package
+
+```powershell
+.\scripts\publish-windows-server.ps1
+```
+
+The command creates `artifacts\MediFlow-Windows-Server-win-x64.zip` and its
+SHA-256 checksum. PostgreSQL 18 must be installed on the server, but the client
+does not need .NET, Node.js, or internet access. The pharmacy's final name can be
+applied in a later update.
 
 Frontend source uses two-space indentation and the checked-in Prettier settings.
 Run `npm run format` from `src/mediflow-web` after editing frontend files. Interface

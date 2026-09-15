@@ -1,0 +1,96 @@
+#Requires -RunAsAdministrator
+[CmdletBinding()]
+param(
+    [string]$InstallPath = "$env:ProgramFiles\MediFlow Server",
+    [string]$DataPath = "$env:ProgramData\MediFlow"
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$serviceName = 'MediFlowPharmacyServer'
+$packageApplication = Join-Path $PSScriptRoot 'app'
+$packageExecutable = Join-Path $packageApplication 'MediFlow.Api.exe'
+$installedExecutable = Join-Path $InstallPath 'MediFlow.Api.exe'
+$configurationPath = Join-Path $InstallPath 'appsettings.Local.json'
+$rollbackArchive = Join-Path $DataPath ("PreviousApp-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+
+function Wait-ForMediFlow {
+    param([int]$HealthPort)
+    for ($attempt = 1; $attempt -le 30; $attempt++) {
+        try {
+            $response = Invoke-WebRequest -Uri "http://localhost:$HealthPort/api/health" -UseBasicParsing -TimeoutSec 2
+            if ($response.StatusCode -eq 200) { return $true }
+        }
+        catch { Start-Sleep -Seconds 1 }
+    }
+    return $false
+}
+
+if (-not (Test-Path -LiteralPath $packageExecutable)) { throw 'The update package is incomplete.' }
+if (-not (Test-Path -LiteralPath $installedExecutable) -or -not (Test-Path -LiteralPath $configurationPath)) {
+    throw 'A valid MediFlow installation was not found. Run the installer first.'
+}
+if (-not (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)) { throw 'The MediFlow Windows service was not found.' }
+
+$configuration = Get-Content -Raw -LiteralPath $configurationPath | ConvertFrom-Json
+$port = [int](([uri]$configuration.Urls.Replace('0.0.0.0', 'localhost')).Port)
+$postgresBin = [string]$configuration.Backup.PostgreSqlBinPath
+$pgDump = Join-Path $postgresBin 'pg_dump.exe'
+$pgRestore = Join-Path $postgresBin 'pg_restore.exe'
+if (-not (Test-Path -LiteralPath $pgDump) -or -not (Test-Path -LiteralPath $pgRestore)) {
+    throw 'PostgreSQL backup tools were not found. The update was stopped before changing the application.'
+}
+
+$updateBackupDirectory = Join-Path $DataPath 'UpdateBackups'
+New-Item -ItemType Directory -Path $updateBackupDirectory -Force | Out-Null
+$databaseBackup = Join-Path $updateBackupDirectory ("mediflow-before-update-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+
+$env:PGPASSWORD = [string]$configuration.Database.Password
+try {
+    & $pgDump '--format=custom' '--no-owner' '--no-privileges' "--file=$databaseBackup" "--host=$($configuration.Database.Host)" "--port=$($configuration.Database.Port)" "--username=$($configuration.Database.Username)" $configuration.Database.Name
+    if ($LASTEXITCODE -ne 0) { throw 'The pre-update database backup failed. No application files were changed.' }
+    & $pgRestore '--list' $databaseBackup | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The pre-update database backup could not be verified. No application files were changed.' }
+}
+finally {
+    Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+}
+
+New-Item -ItemType Directory -Path $DataPath -Force | Out-Null
+Compress-Archive -Path (Join-Path $InstallPath '*') -DestinationPath $rollbackArchive -CompressionLevel Optimal
+
+Stop-Service -Name $serviceName
+try {
+    Get-ChildItem -LiteralPath $InstallPath -Force |
+        Where-Object { $_.Name -ne 'appsettings.Local.json' } |
+        Remove-Item -Recurse -Force
+    Copy-Item -Path (Join-Path $packageApplication '*') -Destination $InstallPath -Recurse -Force
+
+    $env:ASPNETCORE_ENVIRONMENT = 'Production'
+    Push-Location $InstallPath
+    try {
+        & $installedExecutable --migrate
+        if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
+    }
+    finally {
+        Pop-Location
+    }
+
+    Start-Service -Name $serviceName
+    if (-not (Wait-ForMediFlow -HealthPort $port)) { throw 'The updated service did not pass its health check.' }
+}
+catch {
+    Stop-Service -Name $serviceName -ErrorAction SilentlyContinue
+    Get-ChildItem -LiteralPath $InstallPath -Force | Remove-Item -Recurse -Force
+    Expand-Archive -LiteralPath $rollbackArchive -DestinationPath $InstallPath -Force
+    Start-Service -Name $serviceName
+    throw "Update failed and the previous application files were restored. Database backup: $databaseBackup. Error: $($_.Exception.Message)"
+}
+finally {
+    Remove-Item Env:\ASPNETCORE_ENVIRONMENT -ErrorAction SilentlyContinue
+}
+
+Write-Host 'MediFlow was updated successfully.' -ForegroundColor Green
+Write-Host "Database safety backup: $databaseBackup"
+Write-Host "Previous application archive: $rollbackArchive"
