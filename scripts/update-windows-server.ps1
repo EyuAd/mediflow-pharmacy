@@ -15,6 +15,34 @@ $installedExecutable = Join-Path $InstallPath 'MediFlow.Api.exe'
 $configurationPath = Join-Path $InstallPath 'appsettings.Local.json'
 $rollbackArchive = Join-Path $DataPath ("PreviousApp-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 
+function Invoke-PostgreSqlTool {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+
+    $previousErrorActionPreference = $ErrorActionPreference
+    $previousNativeErrorPreference = $null
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $previousNativeErrorPreference = $PSNativeCommandUseErrorActionPreference
+    }
+
+    try {
+        $ErrorActionPreference = 'Continue'
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $PSNativeCommandUseErrorActionPreference = $false
+        }
+        & $FilePath @Arguments 2>$null | Out-Null
+        return $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $PSNativeCommandUseErrorActionPreference = $previousNativeErrorPreference
+        }
+    }
+}
+
 function Wait-ForMediFlow {
     param([int]$HealthPort)
     for ($attempt = 1; $attempt -le 30; $attempt++) {
@@ -48,10 +76,10 @@ $databaseBackup = Join-Path $updateBackupDirectory ("mediflow-before-update-{0}.
 
 $env:PGPASSWORD = [string]$configuration.Database.Password
 try {
-    & $pgDump '--format=custom' '--no-owner' '--no-privileges' "--file=$databaseBackup" "--host=$($configuration.Database.Host)" "--port=$($configuration.Database.Port)" "--username=$($configuration.Database.Username)" $configuration.Database.Name
-    if ($LASTEXITCODE -ne 0) { throw 'The pre-update database backup failed. No application files were changed.' }
-    & $pgRestore '--list' $databaseBackup | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'The pre-update database backup could not be verified. No application files were changed.' }
+    $dumpExitCode = Invoke-PostgreSqlTool $pgDump @('--format=custom', '--no-owner', '--no-privileges', "--file=$databaseBackup", "--host=$($configuration.Database.Host)", "--port=$($configuration.Database.Port)", "--username=$($configuration.Database.Username)", [string]$configuration.Database.Name)
+    if ($dumpExitCode -ne 0) { throw 'The pre-update database backup failed. No application files were changed.' }
+    $verifyExitCode = Invoke-PostgreSqlTool $pgRestore @('--list', $databaseBackup)
+    if ($verifyExitCode -ne 0) { throw 'The pre-update database backup could not be verified. No application files were changed.' }
 }
 finally {
     Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue

@@ -25,12 +25,44 @@ function ConvertFrom-SecureValue {
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
 }
 
+function Invoke-PostgreSqlTool {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+
+    $previousErrorActionPreference = $ErrorActionPreference
+    $previousNativeErrorPreference = $null
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $previousNativeErrorPreference = $PSNativeCommandUseErrorActionPreference
+    }
+
+    try {
+        $ErrorActionPreference = 'Continue'
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $PSNativeCommandUseErrorActionPreference = $false
+        }
+        $commandOutput = & $FilePath @Arguments 2>$null
+        $commandExitCode = $LASTEXITCODE
+        return [pscustomobject]@{
+            ExitCode = $commandExitCode
+            Output = $commandOutput
+        }
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $PSNativeCommandUseErrorActionPreference = $previousNativeErrorPreference
+        }
+    }
+}
+
 function Test-DatabaseConnection {
     param([string]$Password)
     $env:PGPASSWORD = $Password
     try {
-        & $psqlPath '--host=localhost' '--port=5432' '--username=mediflow_app' '--dbname=mediflow' '--no-password' '--tuples-only' '--command=SELECT 1' 2>$null | Out-Null
-        return $LASTEXITCODE -eq 0
+        $result = Invoke-PostgreSqlTool $psqlPath @('--host=localhost', '--port=5432', '--username=mediflow_app', '--dbname=mediflow', '--no-password', '--tuples-only', '--command=SELECT 1')
+        return $result.ExitCode -eq 0
     }
     finally {
         Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
@@ -87,17 +119,17 @@ if (-not (Test-DatabaseConnection $databasePassword)) {
     if ($LASTEXITCODE -ne 0) { throw 'Could not protect the temporary database setup file.' }
     try {
         $env:PGPASSWORD = $postgresPassword
-        & $psqlPath '--host=localhost' '--port=5432' '--username=postgres' '--dbname=postgres' '--no-password' "--file=$roleSqlPath" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL administrator authentication or role setup failed.' }
+        $roleResult = Invoke-PostgreSqlTool $psqlPath @('--host=localhost', '--port=5432', '--username=postgres', '--dbname=postgres', '--no-password', "--file=$roleSqlPath")
+        if ($roleResult.ExitCode -ne 0) { throw 'PostgreSQL administrator authentication or role setup failed.' }
 
-        $databaseExists = & $psqlPath '--host=localhost' '--port=5432' '--username=postgres' '--dbname=postgres' '--no-password' '--tuples-only' '--no-align' "--command=SELECT 1 FROM pg_database WHERE datname = 'mediflow'"
-        if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the PostgreSQL databases.' }
-        if (($databaseExists | Out-String).Trim() -ne '1') {
-            & $createdbPath '--host=localhost' '--port=5432' '--username=postgres' '--owner=mediflow_app' 'mediflow'
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create the mediflow database.' }
+        $databaseResult = Invoke-PostgreSqlTool $psqlPath @('--host=localhost', '--port=5432', '--username=postgres', '--dbname=postgres', '--no-password', '--tuples-only', '--no-align', "--command=SELECT 1 FROM pg_database WHERE datname = 'mediflow'")
+        if ($databaseResult.ExitCode -ne 0) { throw 'Could not inspect the PostgreSQL databases.' }
+        if (($databaseResult.Output | Out-String).Trim() -ne '1') {
+            $createResult = Invoke-PostgreSqlTool $createdbPath @('--host=localhost', '--port=5432', '--username=postgres', '--owner=mediflow_app', 'mediflow')
+            if ($createResult.ExitCode -ne 0) { throw 'Could not create the mediflow database.' }
         }
-        & $psqlPath '--host=localhost' '--port=5432' '--username=postgres' '--dbname=postgres' '--no-password' "--command=ALTER DATABASE mediflow OWNER TO mediflow_app" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'Could not assign the mediflow database owner.' }
+        $ownerResult = Invoke-PostgreSqlTool $psqlPath @('--host=localhost', '--port=5432', '--username=postgres', '--dbname=postgres', '--no-password', '--command=ALTER DATABASE mediflow OWNER TO mediflow_app')
+        if ($ownerResult.ExitCode -ne 0) { throw 'Could not assign the mediflow database owner.' }
     }
     finally {
         Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
