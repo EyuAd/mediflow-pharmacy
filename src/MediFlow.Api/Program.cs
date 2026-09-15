@@ -1,5 +1,6 @@
 using MediFlow.Api.Security;
 using MediFlow.Application.Identity;
+using MediFlow.Domain.Auditing;
 using MediFlow.Domain.Identity;
 using MediFlow.Infrastructure;
 using MediFlow.Infrastructure.Persistence;
@@ -71,6 +72,65 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
     return;
 }
 
+if (args.Contains("--list-admins", StringComparer.Ordinal))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MediFlowDbContext>();
+    var administrators = await dbContext.Users
+        .AsNoTracking()
+        .Include(user => user.Role)
+        .Where(user => user.Role.Name == RoleNames.Admin)
+        .OrderBy(user => user.Username)
+        .Select(user => new { user.Username, user.FullName, user.IsActive })
+        .ToListAsync();
+
+    if (administrators.Count == 0)
+    {
+        Console.WriteLine("No MediFlow administrator accounts exist yet.");
+    }
+    else
+    {
+        Console.WriteLine("MediFlow administrator accounts:");
+        foreach (var administrator in administrators)
+        {
+            Console.WriteLine($"- {administrator.Username} | {administrator.FullName} | {(administrator.IsActive ? "active" : "inactive")}");
+        }
+    }
+    return;
+}
+
+if (args.Contains("--reset-admin-password", StringComparer.Ordinal))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MediFlowDbContext>();
+    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+    var username = configuration["RecoveryAdmin:Username"]?.Trim().ToLowerInvariant();
+    var password = configuration["RecoveryAdmin:Password"];
+    if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) || password.Length < 12)
+    {
+        throw new InvalidOperationException("RecoveryAdmin username and a password of at least 12 characters must be supplied through secure configuration.");
+    }
+
+    var administrator = await dbContext.Users
+        .Include(user => user.Role)
+        .SingleOrDefaultAsync(user => user.Username == username && user.Role.Name == RoleNames.Admin)
+        ?? throw new InvalidOperationException("The requested MediFlow administrator account was not found.");
+    administrator.ResetPassword(passwordHasher.Hash(password));
+    administrator.Activate();
+    dbContext.AuditEvents.Add(new AuditEvent(
+        Guid.NewGuid(),
+        null,
+        "user.password_recovered",
+        "User",
+        administrator.Id.ToString(),
+        "Local Windows server administrator recovery command.",
+        DateTime.UtcNow));
+    await dbContext.SaveChangesAsync();
+    Console.WriteLine($"Password reset completed for MediFlow administrator '{administrator.Username}'.");
+    return;
+}
+
 if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -78,9 +138,9 @@ if (args.Contains("--bootstrap-admin", StringComparer.Ordinal))
     var dbContext = scope.ServiceProvider.GetRequiredService<MediFlowDbContext>();
     await dbContext.Database.MigrateAsync();
 
-    if (await dbContext.Users.AnyAsync())
+    if (await dbContext.Users.Include(user => user.Role).AnyAsync(user => user.Role.Name == RoleNames.Admin))
     {
-        Console.WriteLine("Administrator bootstrap skipped because a user already exists.");
+        Console.WriteLine("Administrator bootstrap skipped because an administrator already exists.");
         return;
     }
 

@@ -61,6 +61,7 @@ Copy-Item -Path (Join-Path $webBuildRoot 'dist\*') -Destination $publishedWebRoo
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-windows-server.ps1') -Destination (Join-Path $packageRoot 'Install-MediFlowServer.ps1')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'update-windows-server.ps1') -Destination (Join-Path $packageRoot 'Update-MediFlowServer.ps1')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'reset-admin-password.ps1') -Destination (Join-Path $packageRoot 'Reset-MediFlowAdminPassword.ps1')
 Copy-Item -LiteralPath (Join-Path $repositoryRoot 'docs\windows-server-deployment.md') -Destination (Join-Path $packageRoot 'README.md')
 
 Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal

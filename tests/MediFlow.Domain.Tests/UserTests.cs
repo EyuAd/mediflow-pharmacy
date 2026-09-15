@@ -44,6 +44,24 @@ public sealed class UserTests
         Assert.NotEqual(Guid.Empty, user.Id);
     }
 
+    [Fact]
+    public void PasswordRecoveryActivatesUserAndClearsLoginLock()
+    {
+        var user = CreateUser();
+        user.Deactivate();
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            user.RecordFailedLogin(UtcNow);
+        }
+
+        user.ResetPassword("new-hash");
+        user.Activate();
+
+        Assert.Equal("new-hash", user.PasswordHash);
+        Assert.True(user.IsActive);
+        Assert.Equal(0, user.FailedLoginAttempts);
+        Assert.Null(user.LockedUntilUtc);
+    }
+
     private static User CreateUser() => new(Guid.NewGuid(), "pharmacist", "Test Pharmacist", "hash", Guid.NewGuid(), UtcNow);
 }
-

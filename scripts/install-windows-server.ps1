@@ -168,18 +168,35 @@ try {
     & $installedExecutable --migrate
     if ($LASTEXITCODE -ne 0) { throw 'Database migration failed.' }
 
-    Write-Host 'Create the first application administrator. This is skipped automatically when users already exist.'
-    $env:BootstrapAdmin__Username = Read-Host 'Administrator username'
-    $env:BootstrapAdmin__FullName = Read-Host 'Administrator full name'
-    $env:BootstrapAdmin__Password = ConvertFrom-SecureValue (Read-Host 'Administrator password' -AsSecureString)
-    & $installedExecutable --bootstrap-admin
-    if ($LASTEXITCODE -ne 0) { throw 'Administrator bootstrap failed.' }
+    $administratorListing = & $installedExecutable --list-admins
+    if ($LASTEXITCODE -ne 0) { throw 'Could not list the MediFlow administrators.' }
+    $administratorListing | ForEach-Object { Write-Host $_ }
+    $hasAdministrator = $administratorListing -notcontains 'No MediFlow administrator accounts exist yet.'
+    if (-not $hasAdministrator) {
+        Write-Host 'Create the first MediFlow application administrator.'
+        $env:BootstrapAdmin__Username = Read-Host 'New administrator username'
+        $env:BootstrapAdmin__FullName = Read-Host 'Administrator full name'
+        $env:BootstrapAdmin__Password = ConvertFrom-SecureValue (Read-Host 'New administrator password (minimum 12 characters)' -AsSecureString)
+        & $installedExecutable --bootstrap-admin
+        if ($LASTEXITCODE -ne 0) { throw 'Administrator bootstrap failed.' }
+    }
+    else {
+        $recoveryUsername = Read-Host 'To reset a listed administrator, enter its username; otherwise press Enter'
+        if (-not [string]::IsNullOrWhiteSpace($recoveryUsername)) {
+            $env:RecoveryAdmin__Username = $recoveryUsername
+            $env:RecoveryAdmin__Password = ConvertFrom-SecureValue (Read-Host 'New administrator password (minimum 12 characters)' -AsSecureString)
+            & $installedExecutable --reset-admin-password
+            if ($LASTEXITCODE -ne 0) { throw 'Administrator password recovery failed.' }
+        }
+    }
 }
 finally {
     Pop-Location
     Remove-Item Env:\BootstrapAdmin__Username -ErrorAction SilentlyContinue
     Remove-Item Env:\BootstrapAdmin__FullName -ErrorAction SilentlyContinue
     Remove-Item Env:\BootstrapAdmin__Password -ErrorAction SilentlyContinue
+    Remove-Item Env:\RecoveryAdmin__Username -ErrorAction SilentlyContinue
+    Remove-Item Env:\RecoveryAdmin__Password -ErrorAction SilentlyContinue
     Remove-Item Env:\ASPNETCORE_ENVIRONMENT -ErrorAction SilentlyContinue
     $databasePassword = $null
 }

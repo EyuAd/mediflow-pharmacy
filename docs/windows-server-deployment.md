@@ -68,6 +68,10 @@ The installer asks for two different kinds of credentials:
 - The **MediFlow application administrator** is the account used on the login
   screen. Every employee must later receive an individual account.
 
+If administrators already exist, the installer displays their usernames and
+offers to reset one password. The password is replaced with a new Argon2id hash;
+the old password cannot be displayed.
+
 When installation finishes, it prints the server URL. Other pharmacy computers
 use a URL such as `http://192.168.1.20:5080`. Bookmark that address on the
 pharmacist and cashier computers.
@@ -107,6 +111,16 @@ Check the local health endpoint from the server:
 ```powershell
 Invoke-WebRequest http://localhost:5080/api/health -UseBasicParsing
 ```
+
+If the MediFlow administrator login is forgotten, open Administrator PowerShell
+in the extracted deployment folder and run:
+
+```powershell
+.\Reset-MediFlowAdminPassword.ps1
+```
+
+The recovery command lists administrator usernames, securely prompts for a new
+password, unlocks and activates the selected account, and records an audit event.
 
 If the local health check works but another computer cannot connect, confirm that
 both computers are on the same network, the server network profile is Private,
