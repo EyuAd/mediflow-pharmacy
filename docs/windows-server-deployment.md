@@ -68,6 +68,13 @@ The installer asks for two different kinds of credentials:
 - The **MediFlow application administrator** is the account used on the login
   screen. Every employee must later receive an individual account.
 
+If an interrupted update leaves the registered service without its application
+files, restore it from the extracted package without recreating the database:
+
+```powershell
+.\Install-MediFlowServer.ps1 -Repair
+```
+
 If administrators already exist, the installer displays their usernames and
 offers to reset one password. The password is replaced with a new Argon2id hash;
 the old password cannot be displayed.

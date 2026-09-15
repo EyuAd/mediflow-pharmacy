@@ -14,6 +14,7 @@ $packageExecutable = Join-Path $packageApplication 'MediFlow.Api.exe'
 $installedExecutable = Join-Path $InstallPath 'MediFlow.Api.exe'
 $configurationPath = Join-Path $InstallPath 'appsettings.Local.json'
 $rollbackArchive = Join-Path $DataPath ("PreviousApp-{0}.zip" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$configurationBackup = Join-Path $DataPath ("PreviousConfiguration-{0}.json" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
 
 function Invoke-PostgreSqlTool {
     param(
@@ -87,6 +88,13 @@ finally {
 
 New-Item -ItemType Directory -Path $DataPath -Force | Out-Null
 Compress-Archive -Path (Join-Path $InstallPath '*') -DestinationPath $rollbackArchive -CompressionLevel Optimal
+if (-not (Test-Path -LiteralPath $rollbackArchive) -or (Get-Item -LiteralPath $rollbackArchive).Length -eq 0) {
+    throw 'The application rollback archive could not be verified. No application files were changed.'
+}
+Copy-Item -LiteralPath $configurationPath -Destination $configurationBackup -Force
+if (-not (Test-Path -LiteralPath $configurationBackup)) {
+    throw 'The configuration backup could not be verified. No application files were changed.'
+}
 
 Stop-Service -Name $serviceName
 try {
@@ -110,10 +118,23 @@ try {
 }
 catch {
     Stop-Service -Name $serviceName -ErrorAction SilentlyContinue
-    Get-ChildItem -LiteralPath $InstallPath -Force | Remove-Item -Recurse -Force
-    Expand-Archive -LiteralPath $rollbackArchive -DestinationPath $InstallPath -Force
-    Start-Service -Name $serviceName
-    throw "Update failed and the previous application files were restored. Database backup: $databaseBackup. Error: $($_.Exception.Message)"
+    if (Test-Path -LiteralPath $rollbackArchive) {
+        Get-ChildItem -LiteralPath $InstallPath -Force | Remove-Item -Recurse -Force
+        Expand-Archive -LiteralPath $rollbackArchive -DestinationPath $InstallPath -Force
+        if (-not (Test-Path -LiteralPath $configurationPath) -and (Test-Path -LiteralPath $configurationBackup)) {
+            Copy-Item -LiteralPath $configurationBackup -Destination $configurationPath -Force
+        }
+        Start-Service -Name $serviceName
+        throw "Update failed and the previous application files were restored. Database backup: $databaseBackup. Error: $($_.Exception.Message)"
+    }
+
+    if (-not (Test-Path -LiteralPath $configurationPath) -and (Test-Path -LiteralPath $configurationBackup)) {
+        Copy-Item -LiteralPath $configurationBackup -Destination $configurationPath -Force
+    }
+    if ((Test-Path -LiteralPath $installedExecutable) -and (Test-Path -LiteralPath $configurationPath)) {
+        Start-Service -Name $serviceName -ErrorAction SilentlyContinue
+    }
+    throw "Update failed, but the current application files were preserved because the rollback archive was unavailable. Database backup: $databaseBackup. Error: $($_.Exception.Message)"
 }
 finally {
     Remove-Item Env:\ASPNETCORE_ENVIRONMENT -ErrorAction SilentlyContinue

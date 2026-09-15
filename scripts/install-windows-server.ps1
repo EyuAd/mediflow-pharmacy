@@ -5,7 +5,8 @@ param(
     [string]$DataPath = "$env:ProgramData\MediFlow",
     [ValidateRange(1024, 65535)]
     [int]$Port = 5080,
-    [string]$PostgreSqlBinPath = 'C:\Program Files\PostgreSQL\18\bin'
+    [string]$PostgreSqlBinPath = 'C:\Program Files\PostgreSQL\18\bin',
+    [switch]$Repair
 )
 
 $ErrorActionPreference = 'Stop'
@@ -86,8 +87,16 @@ function Wait-ForMediFlow {
 if (-not (Test-Path -LiteralPath $packageExecutable)) {
     throw "The application package is incomplete. Expected $packageExecutable."
 }
-if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
+$existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+if ($existingService -and -not $Repair) {
     throw 'MediFlow is already installed. Use Update-MediFlowServer.ps1 instead.'
+}
+if (-not $existingService -and $Repair) {
+    throw 'The MediFlow Windows service was not found. Run the installer without -Repair.'
+}
+if ($existingService) {
+    Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
+    Write-Host 'Repairing the existing MediFlow Windows service installation.'
 }
 
 $psqlPath = Join-Path $PostgreSqlBinPath 'psql.exe'
@@ -202,7 +211,13 @@ finally {
 }
 
 $binaryPath = '"{0}"' -f $installedExecutable
-New-Service -Name $serviceName -BinaryPathName $binaryPath -DisplayName $serviceDisplayName -Description 'Hosts the MediFlow pharmacy management system on the local pharmacy network.' -StartupType Automatic | Out-Null
+if (-not $existingService) {
+    New-Service -Name $serviceName -BinaryPathName $binaryPath -DisplayName $serviceDisplayName -Description 'Hosts the MediFlow pharmacy management system on the local pharmacy network.' -StartupType Automatic | Out-Null
+}
+else {
+    & sc.exe config $serviceName 'binPath=' $binaryPath 'start=' 'auto' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not repair the MediFlow service configuration.' }
+}
 & sc.exe failure $serviceName 'reset=' 86400 'actions=' 'restart/5000/restart/15000/restart/60000' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not configure automatic service recovery.' }
 & sc.exe failureflag $serviceName 1 | Out-Null
