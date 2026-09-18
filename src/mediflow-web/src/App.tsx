@@ -13,6 +13,7 @@ import { Returns } from './Returns'
 import { FinancialReports } from './FinancialReports'
 import { AuditLog } from './AuditLog'
 import { BackupManagement } from './BackupManagement'
+import { ExpiryNotifications } from './ExpiryNotifications'
 
 type WorkspaceView =
   | 'overview'
@@ -198,14 +199,17 @@ function App() {
           </span>
         </header>
         {view === 'overview' && (
-          <section className="welcome-banner" id="overview">
-            <div>
-              <p className="eyebrow">Pharmacy workspace</p>
-              <h2>Welcome to MediFlow</h2>
-              <p>Choose a section from the menu to get started.</p>
-            </div>
-            <span className="role-chip">{user.role}</span>
-          </section>
+          <>
+            <section className="welcome-banner" id="overview">
+              <div>
+                <p className="eyebrow">Pharmacy workspace</p>
+                <h2>Welcome to MediFlow</h2>
+                <p>Choose a section from the menu to get started.</p>
+              </div>
+              <span className="role-chip">{user.role}</span>
+            </section>
+            {canViewCatalogue && <ExpiryNotifications onReview={() => setView('stock')} />}
+          </>
         )}
         {view === 'catalogue' && canViewCatalogue && <Catalogue canManage={canManageCatalogue} />}
         {view === 'dispensing' && canPrepareSales && <Dispensing />}

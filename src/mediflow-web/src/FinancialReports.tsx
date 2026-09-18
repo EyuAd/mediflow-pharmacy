@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { reportsApi, type FinancialReport, type InventoryReport } from './api'
 import { downloadCsv, type CsvValue } from './csv'
+import { expiryPillClass, expiryStatus } from './expiry'
 
 const today = () => {
   const value = new Date()
@@ -175,6 +176,8 @@ export function FinancialReports() {
         'Medicine',
         'Batch',
         'Expiry date',
+        'Priority',
+        'Days remaining',
         'On hand',
         `Cost value (${inventory.currency})`,
         `Retail value (${inventory.currency})`,
@@ -184,6 +187,8 @@ export function FinancialReports() {
         item.medicineName,
         item.batchNumber,
         item.expiryDate,
+        expiryStatus(item.expiryDate).label,
+        expiryStatus(item.expiryDate).daysRemaining,
         item.quantityOnHand,
         amount(item.costValueMinor),
         amount(item.retailValueMinor),
@@ -518,19 +523,23 @@ export function FinancialReports() {
                         </tr>
                       </thead>
                       <tbody>
-                        {inventory.expiryRiskItems.map((item) => (
-                          <tr key={item.batchId}>
-                            <td>{item.medicineName}</td>
-                            <td>{item.batchNumber}</td>
-                            <td>
-                              <span className={item.isExpired ? 'pill danger' : 'pill warning'}>
-                                {item.expiryDate}
-                              </span>
-                            </td>
-                            <td>{item.quantityOnHand}</td>
-                            <td>{money(item.costValueMinor)}</td>
-                          </tr>
-                        ))}
+                        {inventory.expiryRiskItems.map((item) => {
+                          const status = expiryStatus(item.expiryDate)
+                          return (
+                            <tr className={`expiry-row ${status.priority}`} key={item.batchId}>
+                              <td>{item.medicineName}</td>
+                              <td>{item.batchNumber}</td>
+                              <td>
+                                <span className="expiry-date">{item.expiryDate}</span>
+                                <span className={`pill ${expiryPillClass(status.priority)}`}>
+                                  {status.label} · {status.detail}
+                                </span>
+                              </td>
+                              <td>{item.quantityOnHand}</td>
+                              <td>{money(item.costValueMinor)}</td>
+                            </tr>
+                          )
+                        })}
                       </tbody>
                     </table>
                     {inventory.expiryRiskItems.length === 0 && (
