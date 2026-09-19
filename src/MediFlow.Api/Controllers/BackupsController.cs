@@ -9,8 +9,12 @@ namespace MediFlow.Api.Controllers;
 [ApiController]
 [Route("api/backups")]
 [Authorize]
-public sealed class BackupsController(IBackupService backupService) : ControllerBase
+public sealed class BackupsController(IBackupService backupService, MediFlow.Api.Backups.BackupScheduleState schedule) : ControllerBase
 {
+    [HttpGet("schedule")]
+    [Authorize(Policy = PermissionCodes.BackupCreate)]
+    public IActionResult Schedule() => Ok(schedule.Current);
+
     [HttpGet]
     [Authorize(Policy = PermissionCodes.BackupCreate)]
     public async Task<ActionResult<IReadOnlyCollection<BackupSummary>>> List(CancellationToken cancellationToken) =>

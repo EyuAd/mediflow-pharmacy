@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { backupsApi, type BackupSummary } from './api'
+import { backupsApi, type BackupSummary, type BackupScheduleStatus } from './api'
 
 const formatSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -11,14 +11,29 @@ export function BackupManagement() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [schedule, setSchedule] = useState<BackupScheduleStatus | null>(null)
 
   useEffect(() => {
+    const refreshSchedule = () =>
+      backupsApi
+        .schedule()
+        .then(setSchedule)
+        .catch(() => setSchedule(null))
+    void refreshSchedule()
+    const interval = window.setInterval(() => {
+      void refreshSchedule()
+      void backupsApi
+        .list()
+        .then(setBackups)
+        .catch(() => {})
+    }, 60_000)
     backupsApi
       .list()
       .then(setBackups)
       .catch((reason) =>
         setError(reason instanceof Error ? reason.message : 'Could not load backups.'),
       )
+    return () => window.clearInterval(interval)
   }, [])
 
   async function create(event: FormEvent) {
@@ -64,6 +79,35 @@ export function BackupManagement() {
         </span>
       </div>
       <div className="backup-grid">
+        <div className="backup-card">
+          <h3>Automatic daily backup</h3>
+          {!schedule ? (
+            <p>Backup schedule status is unavailable.</p>
+          ) : (
+            <>
+              <p>
+                {schedule.enabled
+                  ? `Enabled · every day at ${String(schedule.hourInEthiopia).padStart(2, '0')}:00 Ethiopia time. Missed backups run when the server starts.`
+                  : 'Disabled in this environment. The Windows production server enables daily backups by default.'}
+              </p>
+              <p>
+                {schedule.running
+                  ? 'Creating and verifying a backup…'
+                  : schedule.lastSuccessUtc
+                    ? `Last verified backup: ${new Date(schedule.lastSuccessUtc).toLocaleString()}`
+                    : 'No scheduled verification recorded in this session.'}
+              </p>
+              {schedule.nextAttemptUtc && (
+                <p>Next check: {new Date(schedule.nextAttemptUtc).toLocaleString()}</p>
+              )}
+              {schedule.error && (
+                <p className="error" role="alert">
+                  {schedule.error}
+                </p>
+              )}
+            </>
+          )}
+        </div>
         <form className="backup-card" onSubmit={create}>
           <h3>Create a database backup</h3>
           <p>Save a copy of the pharmacy database on the server for recovery.</p>

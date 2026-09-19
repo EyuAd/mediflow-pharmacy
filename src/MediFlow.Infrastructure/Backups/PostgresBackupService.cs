@@ -31,7 +31,7 @@ public sealed class PostgresBackupService(
         return await Task.FromResult(manifests);
     }
 
-    public async Task<BackupSummary> CreateAsync(CreateBackupRequest request, Guid actorUserId, CancellationToken cancellationToken)
+    public async Task<BackupSummary> CreateAsync(CreateBackupRequest request, Guid? actorUserId, CancellationToken cancellationToken)
     {
         var reason = RequiredReason(request.Reason);
         await BackupLock.WaitAsync(cancellationToken);
@@ -66,7 +66,7 @@ public sealed class PostgresBackupService(
         }
     }
 
-    public async Task<BackupSummary> VerifyAsync(string backupId, VerifyBackupRequest request, Guid actorUserId, CancellationToken cancellationToken)
+    public async Task<BackupSummary> VerifyAsync(string backupId, VerifyBackupRequest request, Guid? actorUserId, CancellationToken cancellationToken)
     {
         var reason = RequiredReason(request.Reason);
         var manifest = RequiredManifest(backupId);
@@ -113,7 +113,13 @@ public sealed class PostgresBackupService(
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"Could not start {executableName}.");
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
+        try { await process.WaitForExitAsync(cancellationToken); }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync(CancellationToken.None);
+            throw;
+        }
         var error = await errorTask;
         await outputTask;
         if (process.ExitCode != 0) throw new InvalidOperationException($"PostgreSQL backup tool failed: {Sanitize(error)}");

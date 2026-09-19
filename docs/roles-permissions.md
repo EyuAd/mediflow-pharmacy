@@ -14,6 +14,9 @@ or handled by that user. **Deny** means the server rejects the action.
 | Create patient/prescription details | Allow | Allow | Deny |
 | Create and edit draft sales | Allow | Allow | Deny |
 | Submit sale to cashier | Allow | Allow | Deny |
+| Cancel unpaid sale with reason | Allow | Own | Deny |
+| Receive credit repayment and print its receipt | Allow | Deny | Allow |
+| View credit balances and repayment history/CSV | Allow | Deny | Allow |
 | Override prescription warning | Allow | Allow + reason | Deny |
 | Edit a submitted sale | Deny; cancel/recreate | Deny; cancel/recreate | Deny |
 | Receive payment for submitted sale | Allow | Deny | Allow |
@@ -52,4 +55,3 @@ Roles are collections of granular permission codes such as:
 
 Backend endpoints and application services must enforce permission codes. The UI
 may hide unavailable controls but hiding a control is not authorization.
-

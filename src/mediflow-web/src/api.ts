@@ -415,6 +415,8 @@ export const clinicalApi = {
 }
 
 export const salesApi = {
+  cancel: (id: string, reason: string) =>
+    request<void>(`/api/sales/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
   listDrafts: () => request<SaleSummary[]>('/api/sales/drafts'),
   createDraft: (input: {
     patientId: string | null
@@ -475,6 +477,7 @@ export const auditApi = {
 }
 
 export const backupsApi = {
+  schedule: () => request<BackupScheduleStatus>('/api/backups/schedule'),
   list: () => request<BackupSummary[]>('/api/backups'),
   create: (reason: string) =>
     request<BackupSummary>('/api/backups', { method: 'POST', body: JSON.stringify({ reason }) }),
@@ -484,4 +487,52 @@ export const backupsApi = {
       body: JSON.stringify({ reason }),
     }),
   downloadUrl: (id: string) => `/api/backups/${encodeURIComponent(id)}/download`,
+}
+
+export type BackupScheduleStatus = {
+  enabled: boolean
+  hourInEthiopia: number
+  lastSuccessUtc: string | null
+  nextAttemptUtc: string | null
+  error: string | null
+  running: boolean
+}
+export type CreditAccount = {
+  saleId: string
+  receiptNumber: string
+  customerName: string
+  creditMinor: number
+  repaidMinor: number
+  creditRefundedMinor: number
+  outstandingMinor: number
+  currency: string
+}
+export type RepaymentSummary = {
+  id: string
+  saleId: string
+  saleReceiptNumber: string
+  customerName: string
+  amountMinor: number
+  method: string
+  currency: string
+  reference: string | null
+  cashierName: string
+  receivedAtUtc: string
+}
+export const creditApi = {
+  list: () => request<CreditAccount[]>('/api/credit'),
+  history: () => request<RepaymentSummary[]>('/api/credit/repayments'),
+  receive: (
+    id: string,
+    input: {
+      idempotencyKey: string
+      amountMinor: number
+      method: string
+      reference: string | null
+    },
+  ) =>
+    request<RepaymentSummary>(`/api/credit/${id}/repayments`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
 }

@@ -12,6 +12,21 @@ namespace MediFlow.Api.Controllers;
 [Authorize]
 public sealed class SalesController(ISalesService salesService) : ControllerBase
 {
+    [HttpPost("sales/{saleId:guid}/cancel")]
+    [Authorize(Policy = PermissionCodes.SalesPrepare)]
+    public async Task<IActionResult> Cancel(Guid saleId, CancelSaleRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await salesService.CancelAsync(saleId, request.Reason, CurrentUserId(), User.IsInRole(RoleNames.Admin), cancellationToken);
+            return NoContent();
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (ArgumentException exception) { return ValidationError(exception.Message); }
+        catch (InvalidOperationException exception) { return Conflict(new ProblemDetails { Detail = exception.Message }); }
+    }
+
     [HttpGet("sales/drafts")]
     [Authorize(Policy = PermissionCodes.SalesPrepare)]
     public async Task<ActionResult<IReadOnlyCollection<SaleSummary>>> ListDrafts(CancellationToken cancellationToken) =>

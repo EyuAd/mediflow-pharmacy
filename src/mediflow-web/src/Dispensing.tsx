@@ -23,6 +23,7 @@ export function Dispensing() {
   const [lines, setLines] = useState<SaleLine[]>([emptyLine()])
   const [overrideReasons, setOverrideReasons] = useState<Record<string, string>>({})
   const [draftReasons, setDraftReasons] = useState<Record<string, string>>({})
+  const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -149,6 +150,21 @@ export function Dispensing() {
     }
   }
 
+  async function cancelSale(sale: SaleSummary) {
+    setSaving(true)
+    setError('')
+    setSuccess('')
+    try {
+      await salesApi.cancel(sale.id, cancelReasons[sale.id] || '')
+      setSuccess('Unpaid sale cancelled. Reserved stock is available again.')
+      await load()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not cancel the sale.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <section aria-labelledby="dispensing-title">
       <div className="section-heading">
@@ -157,7 +173,7 @@ export function Dispensing() {
           <h2 id="dispensing-title">Prepare a sale</h2>
         </div>
         <span className="count-chip">
-          {drafts.length} {drafts.length === 1 ? 'saved draft' : 'saved drafts'}
+          {drafts.length} unpaid {drafts.length === 1 ? 'sale' : 'sales'}
         </span>
       </div>
       <p className="muted">
@@ -280,15 +296,26 @@ export function Dispensing() {
       </form>
       {drafts.length > 0 && (
         <div className="saved-drafts">
-          <h3>Saved drafts</h3>
+          <h3>Unpaid sales</h3>
           <p className="muted">
-            A draft remains here when submission needs attention, such as insufficient stock or a
-            missing override reason.
+            Drafts and sales awaiting payment appear here. Cancelling an unpaid sale releases its
+            reserved stock. Refresh to see recent cashier activity.
           </p>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={saving}
+            onClick={() => void load()}
+          >
+            Refresh unpaid sales
+          </button>
           {drafts.map((draft) => (
             <article className="draft-card" key={draft.id}>
               <div>
                 <strong>{draft.patientName || 'Walk-in customer'}</strong>
+                <span className="pill">
+                  {draft.status === 'Submitted' ? 'Awaiting payment' : 'Draft'}
+                </span>
                 <small>{new Date(draft.createdAtUtc).toLocaleString()}</small>
               </div>
               <ul>
@@ -297,30 +324,51 @@ export function Dispensing() {
                     <span>
                       {item.medicineName} × {item.quantity}
                     </span>
-                    {medicines.find((medicine) => medicine.id === item.medicineId)
-                      ?.requiresPrescription && (
-                      <input
-                        aria-label={`Override reason for ${item.medicineName}`}
-                        placeholder="Override reason, if needed"
-                        value={draftReasons[`${draft.id}:${item.medicineId}`] || ''}
-                        onChange={(event) =>
-                          setDraftReasons((current) => ({
-                            ...current,
-                            [`${draft.id}:${item.medicineId}`]: event.target.value,
-                          }))
-                        }
-                      />
-                    )}
+                    {draft.status === 'Draft' &&
+                      medicines.find((medicine) => medicine.id === item.medicineId)
+                        ?.requiresPrescription && (
+                        <input
+                          aria-label={`Override reason for ${item.medicineName}`}
+                          placeholder="Override reason, if needed"
+                          value={draftReasons[`${draft.id}:${item.medicineId}`] || ''}
+                          onChange={(event) =>
+                            setDraftReasons((current) => ({
+                              ...current,
+                              [`${draft.id}:${item.medicineId}`]: event.target.value,
+                            }))
+                          }
+                        />
+                      )}
                   </li>
                 ))}
               </ul>
+              {draft.status === 'Draft' && (
+                <button
+                  className="secondary-button"
+                  disabled={saving}
+                  type="button"
+                  onClick={() => void submitSavedDraft(draft)}
+                >
+                  Send saved draft
+                </button>
+              )}
+              <label>
+                Cancellation reason
+                <input
+                  maxLength={500}
+                  value={cancelReasons[draft.id] || ''}
+                  onChange={(event) =>
+                    setCancelReasons((current) => ({ ...current, [draft.id]: event.target.value }))
+                  }
+                />
+              </label>
               <button
                 className="secondary-button"
-                disabled={saving}
                 type="button"
-                onClick={() => void submitSavedDraft(draft)}
+                disabled={saving || (cancelReasons[draft.id] || '').trim().length < 5}
+                onClick={() => void cancelSale(draft)}
               >
-                Send saved draft
+                Cancel unpaid sale
               </button>
             </article>
           ))}

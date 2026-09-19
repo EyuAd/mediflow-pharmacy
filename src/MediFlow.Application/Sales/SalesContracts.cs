@@ -1,5 +1,7 @@
 namespace MediFlow.Application.Sales;
 
+public sealed record CancelSaleRequest(string Reason);
+
 public sealed record DraftSaleItemRequest(Guid MedicineId, decimal Quantity);
 public sealed record CreateDraftSaleRequest(Guid? PatientId, Guid? PrescriptionId, IReadOnlyCollection<DraftSaleItemRequest> Items);
 public sealed record PrescriptionOverrideRequest(Guid MedicineId, string Reason);

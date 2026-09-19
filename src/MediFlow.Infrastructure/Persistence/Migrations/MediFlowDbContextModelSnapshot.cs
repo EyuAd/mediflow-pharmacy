@@ -999,6 +999,56 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("sale_returns", (string)null);
                 });
 
+            modelBuilder.Entity("MediFlow.Domain.Sales.CreditRepayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AmountMinor")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReceivedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("SaleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("ReceivedAtUtc");
+
+                    b.HasIndex("ReceivedByUserId");
+
+                    b.HasIndex("SaleId");
+
+                    b.ToTable("credit_repayments", (string)null);
+                });
+
             modelBuilder.Entity("MediFlow.Domain.Sales.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1081,6 +1131,16 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CashierUserId")
                         .HasColumnType("uuid");
 
@@ -1124,6 +1184,8 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CancelledByUserId");
 
                     b.HasIndex("CashierUserId");
 
@@ -1422,6 +1484,21 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MediFlow.Domain.Sales.CreditRepayment", b =>
+                {
+                    b.HasOne("MediFlow.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReceivedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MediFlow.Domain.Sales.Sale", null)
+                        .WithMany()
+                        .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MediFlow.Domain.Sales.Payment", b =>
                 {
                     b.HasOne("MediFlow.Domain.Identity.User", null)
@@ -1460,6 +1537,11 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MediFlow.Domain.Sales.Sale", b =>
                 {
+                    b.HasOne("MediFlow.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MediFlow.Domain.Identity.User", null)
                         .WithMany()
                         .HasForeignKey("CashierUserId")

@@ -1,5 +1,11 @@
 # Windows server deployment
 
+The next application update includes an additive migration for sale cancellations
+and credit repayments. Use the normal updater with its pre-update backup; do not
+copy just the frontend. Production daily backups are enabled at 20:00 Ethiopia
+time by default. Check the schedule status after installation and follow the
+[client acceptance checklist](client-acceptance-checklist.md).
+
 MediFlow runs entirely on the pharmacy's private local network. One Windows
 computer hosts PostgreSQL, the MediFlow Windows service, and the web interface.
 The pharmacist and cashier computers open the server address in a browser. The

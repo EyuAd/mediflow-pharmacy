@@ -5,6 +5,7 @@ public static class SaleStatuses
     public const string Draft = "Draft";
     public const string Submitted = "Submitted";
     public const string Completed = "Completed";
+    public const string Cancelled = "Cancelled";
 }
 
 public sealed class Sale
@@ -36,6 +37,22 @@ public sealed class Sale
     public string? ReceiptNumber { get; private set; }
     public Guid? CompletionKey { get; private set; }
     public DateTime? CompletedAtUtc { get; private set; }
+    public string? CancellationReason { get; private set; }
+    public Guid? CancelledByUserId { get; private set; }
+    public DateTime? CancelledAtUtc { get; private set; }
+
+    public void Cancel(Guid actorUserId, string reason, DateTime now)
+    {
+        if (Status is not (SaleStatuses.Draft or SaleStatuses.Submitted))
+            throw new InvalidOperationException("Only an unpaid sale can be cancelled.");
+        if (actorUserId == Guid.Empty) throw new ArgumentException("An employee is required.");
+        var value = reason?.Trim() ?? string.Empty;
+        if (value.Length is < 5 or > 500) throw new ArgumentException("Provide a cancellation reason of 5 to 500 characters.");
+        CancellationReason = value;
+        CancelledByUserId = actorUserId;
+        CancelledAtUtc = Utc(now);
+        Status = SaleStatuses.Cancelled;
+    }
 
     public void Submit(long totalMinor, string currency, DateTime submittedAtUtc)
     {

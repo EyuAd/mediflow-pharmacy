@@ -1,5 +1,27 @@
 # Backup and Recovery
 
+## Implemented daily schedule
+
+Production enables `Backup:ScheduleEnabled` and runs at
+`Backup:DailyHourEthiopia` (default 20, or 20:00 Ethiopia time). Development leaves
+the schedule disabled unless explicitly enabled. The API runs the scheduler as a
+background service, so the installed Windows service must be running.
+
+On startup it checks for a verified backup since the most recent daily deadline.
+If overdue, it creates and verifies a backup immediately. A failure is visible on
+the Backup & recovery screen, retried after 15 minutes, and logged without exposing
+connection details. Each automatic attempt has a 10-minute timeout. Checks run
+every minute. Manual verified backups can satisfy that day's deadline.
+
+Backups use the configured directory and the existing download/integrity tools.
+They are retained indefinitely; monitoring storage and keeping a second copy on
+another device are still necessary. Agree retention before deployment. Schedule
+status reloads every minute in the UI. File verification is not a full restore test.
+
+Run `scripts/test-database-workflows.ps1` for a synthetic-data restore drill on an
+isolated PostgreSQL instance. The client's own recovery environment must also pass
+the [acceptance checklist](client-acceptance-checklist.md).
+
 ## Objectives
 
 - Restore the pharmacy after database corruption, server failure, or accidental

@@ -16,6 +16,8 @@ builder.Services.AddWindowsService(options => options.ServiceName = "MediFlow Ph
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<MediFlow.Api.Backups.BackupScheduleState>();
+builder.Services.AddHostedService<MediFlow.Api.Backups.ScheduledBackupWorker>();
 var connectionString = builder.Configuration.GetConnectionString("MediFlow");
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Database:Password"]))
 {

@@ -20,5 +20,6 @@ public sealed class MigrationDiscoveryTests
         Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_PaymentsAndReceipts", StringComparison.Ordinal));
         Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_StockAdjustments", StringComparison.Ordinal));
         Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_SaleReturns", StringComparison.Ordinal));
+        Assert.Contains(dbContext.Database.GetMigrations(), migration => migration.EndsWith("_CreditRepaymentsAndSaleCancellation", StringComparison.Ordinal));
     }
 }

@@ -63,11 +63,13 @@ public sealed class ReturnService(MediFlowDbContext dbContext, TimeProvider time
             var returnItem = new ReturnItem(Guid.NewGuid(), returnId, sold.Id, input.Quantity, refundMinor);
             var original = await (from allocation in dbContext.SaleItemAllocations.AsNoTracking()
                                   join batch in dbContext.MedicineBatches on allocation.BatchId equals batch.Id
-                                  where allocation.SaleItemId == sold.Id orderby batch.ExpiryDate, batch.CreatedAtUtc
+                                  where allocation.SaleItemId == sold.Id
+                                  orderby batch.ExpiryDate, batch.CreatedAtUtc
                                   select allocation).ToListAsync(cancellationToken);
             var priorAllocations = await (from allocation in dbContext.ReturnAllocations.AsNoTracking()
                                           join item in dbContext.ReturnItems on allocation.ReturnItemId equals item.Id
-                                          where item.SaleItemId == sold.Id select allocation).ToListAsync(cancellationToken);
+                                          where item.SaleItemId == sold.Id
+                                          select allocation).ToListAsync(cancellationToken);
             var remaining = input.Quantity;
             var allocations = new List<ReturnAllocation>();
             foreach (var source in original)
@@ -104,16 +106,41 @@ public sealed class ReturnService(MediFlowDbContext dbContext, TimeProvider time
     public async Task<SaleReturnSummary> ExecuteAsync(Guid returnId, ExecuteReturnRequest request, Guid actorUserId, CancellationToken cancellationToken)
     {
         if (request.IdempotencyKey == Guid.Empty) throw new ArgumentException("A return idempotency key is required.");
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        var saleReturn = await dbContext.SaleReturns.SingleOrDefaultAsync(item => item.Id == returnId, cancellationToken)
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        var saleReturn = await dbContext.SaleReturns.FromSqlInterpolated($"SELECT * FROM sale_returns WHERE \"Id\" = {returnId} FOR UPDATE").SingleOrDefaultAsync(cancellationToken)
             ?? throw new KeyNotFoundException("Return was not found.");
         if (saleReturn.Status == ReturnStatuses.Completed && saleReturn.CompletionKey == request.IdempotencyKey)
         {
             await transaction.CommitAsync(cancellationToken); return await GetSummaryAsync(returnId, cancellationToken);
         }
         if (saleReturn.Status != ReturnStatuses.Approved) throw new InvalidOperationException("Only an approved return can be executed.");
+        await dbContext.Sales.FromSqlInterpolated($"SELECT * FROM sales WHERE \"Id\" = {saleReturn.SaleId} FOR UPDATE").SingleAsync(cancellationToken);
+        if (request.RefundMethod == PaymentMethods.CustomerCredit)
+        {
+            var credit = await dbContext.Payments.Where(p => p.SaleId == saleReturn.SaleId && p.Method == PaymentMethods.CustomerCredit).SumAsync(p => p.AmountMinor, cancellationToken);
+            var repaid = await dbContext.CreditRepayments.Where(p => p.SaleId == saleReturn.SaleId).SumAsync(p => p.AmountMinor, cancellationToken);
+            var credited = await (from refundEntry in dbContext.Refunds
+                                  join returned in dbContext.SaleReturns on refundEntry.ReturnId equals returned.Id
+                                  where returned.SaleId == saleReturn.SaleId && refundEntry.Method == PaymentMethods.CustomerCredit
+                                  select refundEntry.AmountMinor).SumAsync(cancellationToken);
+            if (saleReturn.RefundTotalMinor > credit - repaid - credited)
+                throw new InvalidOperationException("This refund exceeds the unpaid credit balance. An administrator must review the refund method.");
+        }
         if (request.RefundMethod != PaymentMethods.Cash && string.IsNullOrWhiteSpace(request.Reference))
+        {
             throw new ArgumentException("Non-cash refunds require a reference.");
+        }
+        if (request.RefundMethod != PaymentMethods.CustomerCredit)
+        {
+            var collected = await dbContext.Payments.Where(p => p.SaleId == saleReturn.SaleId && p.Method != PaymentMethods.CustomerCredit).SumAsync(p => p.AmountMinor, cancellationToken)
+                + await dbContext.CreditRepayments.Where(p => p.SaleId == saleReturn.SaleId).SumAsync(p => p.AmountMinor, cancellationToken);
+            var refunded = await (from refundEntry in dbContext.Refunds
+                                  join returned in dbContext.SaleReturns on refundEntry.ReturnId equals returned.Id
+                                  where returned.SaleId == saleReturn.SaleId && refundEntry.Method != PaymentMethods.CustomerCredit
+                                  select refundEntry.AmountMinor).SumAsync(cancellationToken);
+            if (saleReturn.RefundTotalMinor > collected - refunded)
+                throw new InvalidOperationException("This refund exceeds the money collected for the sale. Unpaid credit must be refunded as customer credit.");
+        }
         if (request.RefundMethod == PaymentMethods.CustomerCredit &&
             !await dbContext.Sales.AnyAsync(item => item.Id == saleReturn.SaleId && item.PatientId.HasValue, cancellationToken))
             throw new ArgumentException("Customer-credit refunds require an identified patient.");
@@ -122,7 +149,8 @@ public sealed class ReturnService(MediFlowDbContext dbContext, TimeProvider time
             saleReturn.Currency, request.Reference, actorUserId, now);
         var allocations = await (from allocation in dbContext.ReturnAllocations
                                  join item in dbContext.ReturnItems on allocation.ReturnItemId equals item.Id
-                                 where item.ReturnId == returnId select allocation).ToListAsync(cancellationToken);
+                                 where item.ReturnId == returnId
+                                 select allocation).ToListAsync(cancellationToken);
         foreach (var allocation in allocations)
             dbContext.StockMovements.Add(new StockMovement(Guid.NewGuid(), allocation.BatchId, allocation.Quantity,
                 "SaleReturn", "SaleReturn", returnId, actorUserId, now));
@@ -139,11 +167,13 @@ public sealed class ReturnService(MediFlowDbContext dbContext, TimeProvider time
                             join approver in dbContext.Users on saleReturn.ApprovedByUserId equals approver.Id
                             join executor in dbContext.Users on saleReturn.ExecutedByUserId equals executor.Id into executors
                             from executor in executors.DefaultIfEmpty()
-                            where saleReturn.Id == id select new { Return = saleReturn, sale.ReceiptNumber, ApprovedBy = approver.FullName, ExecutedBy = executor == null ? null : executor.FullName })
+                            where saleReturn.Id == id
+                            select new { Return = saleReturn, sale.ReceiptNumber, ApprovedBy = approver.FullName, ExecutedBy = executor == null ? null : executor.FullName })
             .SingleAsync(cancellationToken);
         var items = await (from item in dbContext.ReturnItems.AsNoTracking()
                            join saleItem in dbContext.SaleItems on item.SaleItemId equals saleItem.Id
-                           where item.ReturnId == id select new ReturnItemSummary(item.SaleItemId, saleItem.MedicineNameSnapshot, item.Quantity, item.RefundMinor))
+                           where item.ReturnId == id
+                           select new ReturnItemSummary(item.SaleItemId, saleItem.MedicineNameSnapshot, item.Quantity, item.RefundMinor))
             .ToListAsync(cancellationToken);
         return new SaleReturnSummary(header.Return.Id, header.Return.SaleId, header.ReceiptNumber!, header.Return.Status,
             header.Return.Reason, header.Return.RefundTotalMinor, header.Return.Currency, header.ApprovedBy,

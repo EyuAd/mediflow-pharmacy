@@ -11,6 +11,29 @@ namespace MediFlow.Infrastructure.Sales;
 
 public sealed class SalesService(MediFlowDbContext dbContext, TimeProvider timeProvider) : ISalesService
 {
+    public async Task CancelAsync(Guid saleId, string reason, Guid actorUserId, bool isAdmin, CancellationToken cancellationToken)
+    {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var sale = await dbContext.Sales.SingleOrDefaultAsync(item => item.Id == saleId, cancellationToken)
+            ?? throw new KeyNotFoundException("Sale was not found.");
+        if (!isAdmin && sale.PharmacistUserId != actorUserId)
+            throw new UnauthorizedAccessException("You can cancel only your own unpaid sales.");
+        if (sale.Status == SaleStatuses.Cancelled) return;
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        sale.Cancel(actorUserId, reason, now);
+        AddAudit(actorUserId, "sale.cancelled", saleId, sale.CancellationReason, now);
+        // Reservations count only submitted sales; keep allocation history for audit.
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+        { throw new InvalidOperationException("The sale changed. Refresh before retrying cancellation.", exception); }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.SerializationFailure)
+        { throw new InvalidOperationException("The sale changed. Refresh before retrying cancellation.", exception); }
+    }
+
     public async Task<SaleSummary> CreateDraftAsync(CreateDraftSaleRequest request, Guid actorUserId, CancellationToken cancellationToken)
     {
         if (request.Items.Count is < 1 or > 50) throw new ArgumentException("A sale must contain 1 to 50 medicine items.");
@@ -115,12 +138,16 @@ public sealed class SalesService(MediFlowDbContext dbContext, TimeProvider timeP
         {
             throw new InvalidOperationException("Stock changed while the sale was submitted. Review the quantities and try again.", exception);
         }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+        {
+            throw new InvalidOperationException("Stock changed while the sale was submitted. Review the quantities and try again.", exception);
+        }
         return await GetSummaryAsync(sale.Id, cancellationToken);
     }
 
     public async Task<IReadOnlyCollection<SaleSummary>> ListMyDraftsAsync(Guid actorUserId, bool isAdmin, CancellationToken cancellationToken)
     {
-        var ids = await dbContext.Sales.AsNoTracking().Where(item => item.Status == SaleStatuses.Draft && (isAdmin || item.PharmacistUserId == actorUserId))
+        var ids = await dbContext.Sales.AsNoTracking().Where(item => (item.Status == SaleStatuses.Draft || item.Status == SaleStatuses.Submitted) && (isAdmin || item.PharmacistUserId == actorUserId))
             .OrderByDescending(item => item.CreatedAtUtc).Select(item => item.Id).Take(100).ToListAsync(cancellationToken);
         return await SummariesAsync(ids, cancellationToken);
     }
@@ -196,6 +223,10 @@ public sealed class SalesService(MediFlowDbContext dbContext, TimeProvider timeP
             await transaction.CommitAsync(cancellationToken);
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.SerializationFailure)
+        {
+            throw new InvalidOperationException("The sale changed while payment was completed. Check the queue before retrying.", exception);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
         {
             throw new InvalidOperationException("The sale changed while payment was completed. Check the queue before retrying.", exception);
         }

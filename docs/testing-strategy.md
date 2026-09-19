@@ -1,5 +1,14 @@
 # Testing Strategy
 
+## Executable PostgreSQL workflow checks
+
+Run `scripts/test-database-workflows.ps1` on Windows with PostgreSQL 18 installed.
+It creates its own temporary loopback-only cluster and never uses the configured
+pharmacy database. It tests cancellation/ownership/reservation release, concurrent
+sales and payment, cancellation against payment, repayments, report reconciliation
+across days, and a backup restored to a fresh database. These tests are skipped by
+the ordinary suite unless `MEDIFLOW_TEST_POSTGRES` is set by that script.
+
 ## Test levels
 
 ### Domain unit tests
@@ -49,4 +58,3 @@
 - Revenue and stock reconciliation fixtures match expected control totals.
 - Restore drill succeeds.
 - Admin, pharmacist, and cashier acceptance scripts pass with the client.
-

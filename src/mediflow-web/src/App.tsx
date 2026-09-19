@@ -14,11 +14,13 @@ import { FinancialReports } from './FinancialReports'
 import { AuditLog } from './AuditLog'
 import { BackupManagement } from './BackupManagement'
 import { ExpiryNotifications } from './ExpiryNotifications'
+import { CreditAccounts } from './CreditAccounts'
 
 type WorkspaceView =
   | 'overview'
   | 'dispensing'
   | 'queue'
+  | 'credit'
   | 'returns'
   | 'reports'
   | 'audit'
@@ -105,6 +107,15 @@ function App() {
               type="button"
             >
               Returns
+            </button>
+          )}
+          {canReceivePayments && (
+            <button
+              className={view === 'credit' ? 'selected' : ''}
+              onClick={() => setView('credit')}
+              type="button"
+            >
+              Customer credit
             </button>
           )}
           {canViewFinancialReports && (
@@ -213,6 +224,7 @@ function App() {
         )}
         {view === 'catalogue' && canViewCatalogue && <Catalogue canManage={canManageCatalogue} />}
         {view === 'dispensing' && canPrepareSales && <Dispensing />}
+        {view === 'credit' && canReceivePayments && <CreditAccounts />}
         {view === 'queue' && canReceivePayments && <CashierQueue />}
         {view === 'returns' && (canApproveReturns || canExecuteReturns) && (
           <Returns canApprove={canApproveReturns} canExecute={canExecuteReturns} />

@@ -43,6 +43,7 @@ public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider time
                                  select new { returnItem.ReturnId, saleItem.SaleId, returned.Quantity, original.UnitCostMinor }).ToListAsync(cancellationToken);
         var payments = await dbContext.Payments.AsNoTracking().Where(item => item.ReceivedAtUtc >= startUtc && item.ReceivedAtUtc < endUtc).ToListAsync(cancellationToken);
         var refunds = await dbContext.Refunds.AsNoTracking().Where(item => item.OccurredAtUtc >= startUtc && item.OccurredAtUtc < endUtc).ToListAsync(cancellationToken);
+        var repayments = await dbContext.CreditRepayments.AsNoTracking().Where(item => item.ReceivedAtUtc >= startUtc && item.ReceivedAtUtc < endUtc).ToListAsync(cancellationToken);
         var returnRows = await (from saleReturn in dbContext.SaleReturns.AsNoTracking()
                                 join sale in dbContext.Sales on saleReturn.SaleId equals sale.Id
                                 join refund in dbContext.Refunds on saleReturn.Id equals refund.ReturnId
@@ -60,13 +61,15 @@ public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider time
         var estimatedCost = salesCost - returnedCost;
         var methods = PaymentMethods.All.OrderBy(item => item).Select(method =>
         {
-            var received = payments.Where(item => item.Method == method).Sum(item => item.AmountMinor);
+            var received = payments.Where(item => item.Method == method).Sum(item => item.AmountMinor)
+                + repayments.Where(item => item.Method == method).Sum(item => item.AmountMinor);
             var refunded = refunds.Where(item => item.Method == method).Sum(item => item.AmountMinor);
             return new PaymentMethodTotal(method, received, refunded, received - refunded);
         }).Where(item => item.ReceivedMinor != 0 || item.RefundedMinor != 0).ToArray();
         var cashCollected = methods.Where(item => item.Method != PaymentMethods.CustomerCredit).Sum(item => item.NetCollectedMinor);
         var creditReceivedToEnd = await dbContext.Payments.AsNoTracking().Where(item => item.Method == PaymentMethods.CustomerCredit && item.ReceivedAtUtc < endUtc).SumAsync(item => item.AmountMinor, cancellationToken);
         var creditRefundedToEnd = await dbContext.Refunds.AsNoTracking().Where(item => item.Method == PaymentMethods.CustomerCredit && item.OccurredAtUtc < endUtc).SumAsync(item => item.AmountMinor, cancellationToken);
+        var creditRepaidToEnd = await dbContext.CreditRepayments.AsNoTracking().Where(item => item.ReceivedAtUtc < endUtc).SumAsync(item => item.AmountMinor, cancellationToken);
 
         var daily = Enumerable.Range(0, endDate.DayNumber - startDate.DayNumber + 1).Select(offset => startDate.AddDays(offset)).Select(date =>
         {
@@ -86,7 +89,7 @@ public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider time
         }).ToArray();
 
         return new FinancialReport(startDate, endDate, "ETB", sales.Count, gross, returnTotal, gross - returnTotal,
-            cashCollected, creditReceivedToEnd - creditRefundedToEnd, estimatedCost, gross - returnTotal - estimatedCost,
+            cashCollected, creditReceivedToEnd - creditRefundedToEnd - creditRepaidToEnd, estimatedCost, gross - returnTotal - estimatedCost,
             methods, daily, rows, returnRows);
     }
 

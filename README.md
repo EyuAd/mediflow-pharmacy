@@ -5,7 +5,16 @@ single pharmacy with an administrator, pharmacists, and cashiers.
 
 ## Status
 
-Cashier payment and receipt phase. The solution contains secure authentication,
+Unpaid sales can be cancelled by their preparing pharmacist or an administrator,
+with a mandatory reason and preserved history. Cancellation releases reservations.
+Customer credit includes partial/full repayments, printable repayment receipts,
+balances, history, and CSV exports. Repayments affect collections and outstanding
+credit without counting revenue twice. Production servers create and verify a
+daily backup at 20:00 Ethiopia time and catch up after downtime.
+See [client acceptance checks](docs/client-acceptance-checklist.md) for checks that
+require the client's workstations and receipt printer.
+
+The solution contains secure authentication,
 catalogue and inventory management, atomic purchase receiving, batch stock,
 privacy-aware optional clinical records, and sale submission with FEFO stock
 reservations, audited prescription-warning overrides, atomic split-payment
@@ -128,6 +137,8 @@ copy uses sentence case, clear action labels, and singular/plural counts.
 ## Sales handoff endpoints
 
 - `GET /api/sales/drafts` (`sales.prepare` permission required)
+  returns drafts and submitted unpaid sales owned by the operator (all for admin).
+- `POST /api/sales/{id}/cancel` (`sales.prepare`, owner or administrator, reason required)
 - `POST /api/sales/drafts` (`sales.prepare` permission required)
 - `POST /api/sales/{id}/submit` (`sales.submit` permission required)
 - `GET /api/sales/queue` (`payments.receive` permission required)
@@ -139,6 +150,12 @@ a serializable database transaction. Completing payment creates immutable paymen
 and stock-ledger entries and a unique receipt number in that same transaction.
 
 ## Return endpoints
+
+Customer-credit balances and repayments are available at `GET /api/credit`,
+`GET /api/credit/repayments`, and `POST /api/credit/{saleId}/repayments`.
+These require `payments.receive` (administrator or cashier). Repayments accept
+cash, card, transfer or mobile payment, with a duplicate-submission key.
+Credit refunds and repayments share a sale lock to prevent excessive debt reductions.
 
 - `GET /api/returns/eligible-sales` (`returns.approve` permission required)
 - `POST /api/returns/approve` (`returns.approve` permission required)
@@ -163,6 +180,7 @@ and provide a print-optimized summary and transaction detail. Tax remains exclud
 ## Backup endpoints
 
 - `GET /api/backups` (`backup.create` permission required)
+- `GET /api/backups/schedule` (`backup.create`): schedule and last verification/failure status.
 - `POST /api/backups` (`backup.create` permission and reason required)
 - `GET /api/backups/{id}/download` (`backup.create` permission required)
 - `POST /api/backups/{id}/verify` (`backup.restore` permission and reason required)

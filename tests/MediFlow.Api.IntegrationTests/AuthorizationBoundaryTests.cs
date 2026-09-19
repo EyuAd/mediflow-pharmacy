@@ -54,6 +54,8 @@ public sealed class AuthorizationBoundaryTests : IClassFixture<WebApplicationFac
     [Theory]
     [InlineData("/api/sales/drafts")]
     [InlineData("/api/sales/queue")]
+    [InlineData("/api/credit")]
+    [InlineData("/api/credit/repayments")]
     [InlineData("/api/sales/11111111-1111-1111-1111-111111111111/receipt")]
     public async Task AnonymousUserCannotReadSalesEndpoints(string path)
     {
@@ -84,6 +86,7 @@ public sealed class AuthorizationBoundaryTests : IClassFixture<WebApplicationFac
     [InlineData("/api/reports/inventory")]
     [InlineData("/api/audit")]
     [InlineData("/api/backups")]
+    [InlineData("/api/backups/schedule")]
     public async Task AnonymousUserCannotReadAdministrativeOperations(string path)
     {
         using var response = await _client.GetAsync(path);

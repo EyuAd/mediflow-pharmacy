@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IClinicalService, ClinicalService>();
         services.AddScoped<ISalesService, SalesService>();
+        services.AddScoped<ICreditService, CreditService>();
         services.AddScoped<IReturnService, ReturnService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAuditService, AuditService>();

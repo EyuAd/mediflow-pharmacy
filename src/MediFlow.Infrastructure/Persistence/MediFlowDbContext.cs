@@ -52,6 +52,7 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
     public DbSet<PrescriptionOverride> PrescriptionOverrides => Set<PrescriptionOverride>();
 
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<CreditRepayment> CreditRepayments => Set<CreditRepayment>();
 
     public DbSet<SaleReturn> SaleReturns => Set<SaleReturn>();
     public DbSet<ReturnItem> ReturnItems => Set<ReturnItem>();
@@ -111,6 +112,8 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         sales.Property(item => item.Status).HasMaxLength(24).IsRequired();
         sales.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
         sales.Property(item => item.ReceiptNumber).HasMaxLength(40);
+        sales.Property(item => item.CancellationReason).HasMaxLength(500);
+        sales.HasOne<User>().WithMany().HasForeignKey(item => item.CancelledByUserId).OnDelete(DeleteBehavior.Restrict);
         sales.HasOne<User>().WithMany().HasForeignKey(item => item.PharmacistUserId).OnDelete(DeleteBehavior.Restrict);
         sales.HasOne<Patient>().WithMany().HasForeignKey(item => item.PatientId).OnDelete(DeleteBehavior.Restrict);
         sales.HasOne<Prescription>().WithMany().HasForeignKey(item => item.PrescriptionId).OnDelete(DeleteBehavior.Restrict);
@@ -154,6 +157,16 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         payments.HasOne<Sale>().WithMany().HasForeignKey(item => item.SaleId).OnDelete(DeleteBehavior.Restrict);
         payments.HasOne<User>().WithMany().HasForeignKey(item => item.ReceivedByUserId).OnDelete(DeleteBehavior.Restrict);
         payments.HasIndex(item => item.SaleId);
+
+        var repayments = modelBuilder.Entity<CreditRepayment>();
+        repayments.ToTable("credit_repayments"); repayments.HasKey(item => item.Id);
+        repayments.Property(item => item.Method).HasMaxLength(40).IsRequired();
+        repayments.Property(item => item.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+        repayments.Property(item => item.Reference).HasMaxLength(120);
+        repayments.HasOne<Sale>().WithMany().HasForeignKey(item => item.SaleId).OnDelete(DeleteBehavior.Restrict);
+        repayments.HasOne<User>().WithMany().HasForeignKey(item => item.ReceivedByUserId).OnDelete(DeleteBehavior.Restrict);
+        repayments.HasIndex(item => item.IdempotencyKey).IsUnique();
+        repayments.HasIndex(item => item.ReceivedAtUtc);
 
         modelBuilder.HasSequence<long>("receipt_number_sequence").StartsAt(1).IncrementsBy(1);
     }
