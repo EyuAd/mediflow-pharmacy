@@ -12,9 +12,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
-if (args.Length != 3 || args[0] != "--config" || args[2] is not ("--check" or "--seed"))
+var allowExistingTestData = args.Length == 4 && args[3] == "--allow-existing-test-data";
+if (args.Length is < 3 or > 4 || args[0] != "--config" || args[2] is not ("--check" or "--seed") ||
+    (args.Length == 4 && (!allowExistingTestData || args[2] != "--seed")))
 {
-    Console.Error.WriteLine("Usage: MediFlow.DemoSeeder --config <appsettings.Local.json> --check|--seed");
+    Console.Error.WriteLine("Usage: MediFlow.DemoSeeder --config <appsettings.Local.json> --check|--seed [--allow-existing-test-data]");
     return 2;
 }
 
@@ -55,9 +57,16 @@ try
     };
     Console.WriteLine($"Database: {connection.Host}:{connection.Port}/{connection.Database}");
     Console.WriteLine($"Existing records: {JsonSerializer.Serialize(counts)}");
-    if (counts.Categories + counts.Medicines + counts.Suppliers + counts.Purchases + counts.Batches +
-        counts.Patients + counts.Prescriptions + counts.Sales != 0)
-        throw new InvalidOperationException("The pharmacy database is not empty. No demo records were added.");
+    var hasExistingRecords = counts.Categories + counts.Medicines + counts.Suppliers + counts.Purchases +
+        counts.Batches + counts.Patients + counts.Prescriptions + counts.Sales != 0;
+    var demoAlreadyPresent = await db.MedicineCategories.AnyAsync(item => EF.Functions.ILike(item.Name, "DEMO - %")) ||
+        await db.Medicines.AnyAsync(item => EF.Functions.ILike(item.Name, "DEMO - %")) ||
+        await db.Suppliers.AnyAsync(item => EF.Functions.ILike(item.Name, "DEMO - %")) ||
+        await db.Patients.AnyAsync(item => EF.Functions.ILike(item.FullName!, "DEMO Patient %")) ||
+        await db.Purchases.AnyAsync(item => EF.Functions.ILike(item.InvoiceNumber!, "DEMO-INV-%")) ||
+        await db.Prescriptions.AnyAsync(item => EF.Functions.ILike(item.PrescriptionNumber!, "DEMO-RX-%"));
+    if (demoAlreadyPresent)
+        throw new InvalidOperationException("Demo records already exist. No records were added; do not run the seeder twice.");
 
     var actor = await db.Users.Include(user => user.Role)
         .Where(user => user.Role.Name == RoleNames.Admin && user.IsActive)
@@ -66,9 +75,13 @@ try
     Console.WriteLine($"Demo actions will be attributed to administrator '{actor.Username}'.");
     if (args[2] == "--check")
     {
-        Console.WriteLine("Ready to seed. No records were changed.");
+        Console.WriteLine(hasExistingRecords
+            ? "Existing records will remain untouched. If they are all test data, seed with --allow-existing-test-data. No records were changed."
+            : "Ready to seed. No records were changed.");
         return 0;
     }
+    if (hasExistingRecords && !allowExistingTestData)
+        throw new InvalidOperationException("The database contains records. If they are all test data, rerun with --allow-existing-test-data. No records were added.");
 
     var backup = root.GetProperty("Backup");
     var pgBin = backup.GetProperty("PostgreSqlBinPath").GetString()
