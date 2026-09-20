@@ -99,7 +99,8 @@ Administrator PowerShell window in the newly extracted folder and run:
 ```
 
 Before replacing files, the updater creates and verifies a PostgreSQL backup. It
-also archives the previous application files, preserves `appsettings.Local.json`,
+then stops the Windows service, archives the previous application files, and
+preserves `appsettings.Local.json`. It
 applies migrations, restarts the service, and verifies the health endpoint. If
 the new service does not start correctly, the previous application files are
 restored automatically. The database safety backup remains in:

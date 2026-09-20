@@ -87,17 +87,34 @@ finally {
 }
 
 New-Item -ItemType Directory -Path $DataPath -Force | Out-Null
-Compress-Archive -Path (Join-Path $InstallPath '*') -DestinationPath $rollbackArchive -CompressionLevel Optimal
-if (-not (Test-Path -LiteralPath $rollbackArchive) -or (Get-Item -LiteralPath $rollbackArchive).Length -eq 0) {
-    throw 'The application rollback archive could not be verified. No application files were changed.'
-}
 Copy-Item -LiteralPath $configurationPath -Destination $configurationBackup -Force
 if (-not (Test-Path -LiteralPath $configurationBackup)) {
     throw 'The configuration backup could not be verified. No application files were changed.'
 }
 
-Stop-Service -Name $serviceName
+$rollbackVerified = $false
+$applicationFilesChanged = $false
 try {
+    Stop-Service -Name $serviceName -ErrorAction Stop
+    (Get-Service -Name $serviceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    # Windows keeps application DLLs open while the service runs. Archive only after it stops.
+    Compress-Archive -Path (Join-Path $InstallPath '*') -DestinationPath $rollbackArchive -CompressionLevel Optimal -ErrorAction Stop
+    if (-not (Test-Path -LiteralPath $rollbackArchive) -or (Get-Item -LiteralPath $rollbackArchive).Length -eq 0) {
+        throw 'The application rollback archive could not be verified.'
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($rollbackArchive)
+    try {
+        if ($null -eq $archive.GetEntry('MediFlow.Api.exe') -or $null -eq $archive.GetEntry('appsettings.Local.json')) {
+            throw 'The application rollback archive is missing required files.'
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
+    $rollbackVerified = $true
+
+    $applicationFilesChanged = $true
     Get-ChildItem -LiteralPath $InstallPath -Force |
         Where-Object { $_.Name -ne 'appsettings.Local.json' } |
         Remove-Item -Recurse -Force
@@ -117,24 +134,27 @@ try {
     if (-not (Wait-ForMediFlow -HealthPort $port)) { throw 'The updated service did not pass its health check.' }
 }
 catch {
-    Stop-Service -Name $serviceName -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $rollbackArchive) {
+    $updateError = $_.Exception.Message
+    if ($applicationFilesChanged -and $rollbackVerified) {
+        Stop-Service -Name $serviceName -ErrorAction SilentlyContinue
+        (Get-Service -Name $serviceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
         Get-ChildItem -LiteralPath $InstallPath -Force | Remove-Item -Recurse -Force
         Expand-Archive -LiteralPath $rollbackArchive -DestinationPath $InstallPath -Force
         if (-not (Test-Path -LiteralPath $configurationPath) -and (Test-Path -LiteralPath $configurationBackup)) {
             Copy-Item -LiteralPath $configurationBackup -Destination $configurationPath -Force
         }
         Start-Service -Name $serviceName
-        throw "Update failed and the previous application files were restored. Database backup: $databaseBackup. Error: $($_.Exception.Message)"
+        throw "Update failed and the previous application files were restored. Database backup: $databaseBackup. Error: $updateError"
     }
 
     if (-not (Test-Path -LiteralPath $configurationPath) -and (Test-Path -LiteralPath $configurationBackup)) {
         Copy-Item -LiteralPath $configurationBackup -Destination $configurationPath -Force
     }
-    if ((Test-Path -LiteralPath $installedExecutable) -and (Test-Path -LiteralPath $configurationPath)) {
+    if ((Test-Path -LiteralPath $installedExecutable) -and (Test-Path -LiteralPath $configurationPath) -and
+        (Get-Service -Name $serviceName).Status -ne 'Running') {
         Start-Service -Name $serviceName -ErrorAction SilentlyContinue
     }
-    throw "Update failed, but the current application files were preserved because the rollback archive was unavailable. Database backup: $databaseBackup. Error: $($_.Exception.Message)"
+    throw "Update stopped before changing application files. The previous service was restarted. Database backup: $databaseBackup. Error: $updateError"
 }
 finally {
     Remove-Item Env:\ASPNETCORE_ENVIRONMENT -ErrorAction SilentlyContinue
