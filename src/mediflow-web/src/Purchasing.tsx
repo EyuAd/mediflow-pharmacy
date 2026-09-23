@@ -6,6 +6,7 @@ import {
   type PurchaseSummary,
   type SupplierSummary,
 } from './api'
+import { findMedicineByBarcode } from './barcode'
 
 type PurchaseLine = {
   medicineId: string
@@ -34,6 +35,7 @@ export function Purchasing() {
   const [supplierId, setSupplierId] = useState('')
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [lines, setLines] = useState<PurchaseLine[]>([emptyLine()])
+  const [barcode, setBarcode] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -49,11 +51,6 @@ export function Purchasing() {
       setMedicines(medicineItems)
       setPurchases(purchaseItems)
       setSupplierId((current) => current || supplierItems[0]?.id || '')
-      setLines((current) =>
-        current.map((line) =>
-          line.medicineId ? line : { ...line, medicineId: medicineItems[0]?.id || '' },
-        ),
-      )
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load purchasing data.')
     }
@@ -93,6 +90,31 @@ export function Purchasing() {
     )
   }
 
+  function scanPurchaseMedicine(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+    const matched = findMedicineByBarcode(medicines, barcode)
+    if (!matched) {
+      setError(
+        `Barcode “${barcode.trim()}” is not assigned to an active medicine. Add it in the catalogue before receiving stock.`,
+      )
+      return
+    }
+    setLines((current) => {
+      const emptyIndex = current.findIndex(
+        (line) => !line.medicineId && !line.batchNumber && !line.expiryDate,
+      )
+      if (emptyIndex >= 0)
+        return current.map((line, index) =>
+          index === emptyIndex ? { ...line, medicineId: matched.id } : line,
+        )
+      return [...current, { ...emptyLine(), medicineId: matched.id }]
+    })
+    setBarcode('')
+    setSuccess(`${matched.name} added. Enter its batch, expiry date, quantity, and prices.`)
+  }
+
   async function receivePurchase(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
@@ -112,7 +134,7 @@ export function Purchasing() {
         })),
       })
       setInvoiceNumber('')
-      setLines([{ ...emptyLine(), medicineId: medicines[0]?.id || '' }])
+      setLines([emptyLine()])
       setSuccess('Purchase received and stock updated.')
       await load()
     } catch (reason) {
@@ -168,6 +190,28 @@ export function Purchasing() {
           Add supplier
         </button>
       </form>
+      <form className="scanner-panel" onSubmit={scanPurchaseMedicine}>
+        <div>
+          <strong>Scan received medicine</strong>
+          <span>
+            The barcode identifies the medicine. Batch number and expiry date are still entered
+            below.
+          </span>
+        </div>
+        <label>
+          <span className="sr-only">Received medicine barcode</span>
+          <input
+            autoComplete="off"
+            maxLength={128}
+            placeholder="Scan barcode and press Enter"
+            value={barcode}
+            onChange={(event) => setBarcode(event.target.value)}
+          />
+        </label>
+        <button className="secondary-button" type="submit" disabled={!barcode.trim()}>
+          Add scanned medicine
+        </button>
+      </form>
       <form className="purchase-form" onSubmit={(event) => void receivePurchase(event)}>
         <div className="purchase-header">
           <div>
@@ -179,12 +223,7 @@ export function Purchasing() {
           <button
             className="secondary-button"
             type="button"
-            onClick={() =>
-              setLines((current) => [
-                ...current,
-                { ...emptyLine(), medicineId: medicines[0]?.id || '' },
-              ])
-            }
+            onClick={() => setLines((current) => [...current, emptyLine()])}
           >
             Add line
           </button>

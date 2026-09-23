@@ -49,8 +49,7 @@ must never be required for routine operation.
 
 ## Scope discipline
 
-The three-week MVP excludes barcode hardware, tax calculation, Amharic
+The three-week MVP excludes tax calculation, Amharic
 localization, cloud synchronization, multiple branches, insurance processing,
 accounting integrations, and mobile apps. Do not add deferred features without an
 explicit scope decision.
-

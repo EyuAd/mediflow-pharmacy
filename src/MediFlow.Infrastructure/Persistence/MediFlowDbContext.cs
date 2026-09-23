@@ -281,10 +281,12 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         medicines.Property(item => item.Strength).HasMaxLength(80);
         medicines.Property(item => item.DosageForm).HasMaxLength(80).IsRequired();
         medicines.Property(item => item.SellingUnit).HasMaxLength(40).IsRequired();
+        medicines.Property(item => item.Barcode).HasMaxLength(128);
         medicines.Property(item => item.ReorderLevel).HasPrecision(18, 3);
         medicines.HasOne(item => item.Category).WithMany().HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
         medicines.HasIndex(item => item.Name);
         medicines.HasIndex(item => item.GenericName);
+        medicines.HasIndex(item => item.Barcode).IsUnique();
     }
 
     private static void ConfigureUsers(ModelBuilder modelBuilder)

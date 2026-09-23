@@ -20,6 +20,8 @@ privacy-aware optional clinical records, and sale submission with FEFO stock
 reservations, audited prescription-warning overrides, atomic split-payment
 completion, stock deduction, print-ready numbered receipts, and an append-only
 administrator stock-adjustment ledger, and a two-role sale-return workflow.
+USB keyboard-mode barcode scanners are supported for medicine setup, pharmacist
+sale preparation, and purchase receiving while manual selection remains available.
 The administrator financial dashboard reconciles completed sales, refunds,
 collections, customer credit, batch costs, and estimated gross profit.
 Operational reporting adds inventory valuation, potential margin, low-stock and
@@ -44,6 +46,8 @@ the initial administrator, configures Private-LAN access, and enables automatic
 startup. Updates preserve local configuration and create a verified database
 backup before replacing application files. See the
 [Windows server deployment guide](docs/windows-server-deployment.md).
+Scanner setup and staff workflow are documented in the
+[barcode-scanning guide](docs/barcode-scanning.md).
 
 ## Planned stack
 

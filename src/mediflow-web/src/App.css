@@ -608,6 +608,36 @@ th {
 .medicine-form .primary-button {
   align-self: end;
 }
+.form-actions {
+  align-items: center;
+  align-self: end;
+  display: flex;
+  gap: 0.7rem;
+}
+.scanner-panel {
+  align-items: end;
+  background: #eef8f4;
+  border: 1px solid #b9dace;
+  border-radius: 0.85rem;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(15rem, 1fr) minmax(15rem, 1fr) auto;
+  margin: 1rem 0;
+  padding: 1rem;
+}
+.scanner-panel strong,
+.scanner-panel span {
+  display: block;
+}
+.scanner-panel strong {
+  color: #193a30;
+}
+.scanner-panel span {
+  color: #5f776f;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  margin-top: 0.25rem;
+}
 .catalogue-toolbar {
   display: flex;
   gap: 0.7rem;
@@ -1188,6 +1218,9 @@ td code {
 }
 @media (max-width: 58rem) {
   .sale-meta {
+    grid-template-columns: 1fr;
+  }
+  .scanner-panel {
     grid-template-columns: 1fr;
   }
   .sale-line {

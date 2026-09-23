@@ -15,6 +15,7 @@ public sealed record MedicineSummary(
     string SellingUnit,
     bool RequiresPrescription,
     decimal ReorderLevel,
+    string? Barcode,
     bool IsActive);
 
 public sealed record SaveMedicineRequest(
@@ -25,4 +26,5 @@ public sealed record SaveMedicineRequest(
     string DosageForm,
     string SellingUnit,
     bool RequiresPrescription,
-    decimal ReorderLevel);
+    decimal ReorderLevel,
+    string? Barcode = null);

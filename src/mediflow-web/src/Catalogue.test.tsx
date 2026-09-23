@@ -14,7 +14,7 @@ describe('Catalogue', () => {
     render(<Catalogue canManage={false} />)
 
     expect(await screen.findByText('No medicines found.')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Search by brand or generic name')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search by name or barcode')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Add medicine' })).not.toBeInTheDocument()
   })
 
@@ -23,5 +23,6 @@ describe('Catalogue', () => {
 
     expect(screen.getByRole('heading', { name: 'Add category' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Add medicine' })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Scan the package barcode')).toBeInTheDocument()
   })
 })

@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using MediFlow.Application.Backups;
+using MediFlow.Application.Catalogue;
 using MediFlow.Application.Sales;
 using MediFlow.Domain.Catalogue;
 using MediFlow.Domain.Clinical;
 using MediFlow.Domain.Identity;
 using MediFlow.Domain.Sales;
 using MediFlow.Infrastructure.Backups;
+using MediFlow.Infrastructure.Catalogue;
 using MediFlow.Infrastructure.Inventory;
 using MediFlow.Infrastructure.Persistence;
 using MediFlow.Infrastructure.Reports;
@@ -73,6 +75,24 @@ public sealed class DatabaseWorkflowTests : IAsyncLifetime
             await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{_name}_restore\" WITH (FORCE)");
             await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{_name}\" WITH (FORCE)");
         }
+    }
+
+    [PostgreSqlFact]
+    public async Task BarcodeAssignmentIsUniqueAndAudited()
+    {
+        await using (var db = Db())
+        {
+            var categoryId = await db.Medicines.Where(item => item.Id == _medicine).Select(item => item.CategoryId).SingleAsync();
+            var catalogue = new CatalogueService(db, TimeProvider.System);
+            var request = new SaveMedicineRequest(categoryId, "Test medicine", null, "10 mg", "Tablet", "Tablet", false, 5, "8901234567890");
+            var updated = await catalogue.UpdateMedicineAsync(_medicine, request, _admin, Ct);
+            Assert.Equal("8901234567890", updated.Barcode);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => catalogue.CreateMedicineAsync(
+                request with { Name = "Different medicine" }, _admin, Ct));
+        }
+
+        await using var verify = Db();
+        Assert.Single(await verify.AuditEvents.Where(item => item.Action == "medicine.barcode_changed" && item.EntityId == _medicine.ToString()).ToListAsync());
     }
 
     [PostgreSqlFact]

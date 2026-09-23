@@ -32,6 +32,7 @@ export type MedicineSummary = {
   sellingUnit: string
   requiresPrescription: boolean
   reorderLevel: number
+  barcode: string | null
   isActive: boolean
 }
 
@@ -44,6 +45,7 @@ export type SaveMedicineInput = {
   sellingUnit: string
   requiresPrescription: boolean
   reorderLevel: number
+  barcode: string | null
 }
 
 export type SupplierSummary = {
@@ -370,6 +372,11 @@ export const catalogueApi = {
   createMedicine: (input: SaveMedicineInput) =>
     request<MedicineSummary>('/api/catalogue/medicines', {
       method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateMedicine: (id: string, input: SaveMedicineInput) =>
+    request<MedicineSummary>(`/api/catalogue/medicines/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(input),
     }),
   setMedicineActive: (id: string, isActive: boolean) =>

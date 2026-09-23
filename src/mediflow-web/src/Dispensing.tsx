@@ -8,6 +8,7 @@ import {
   type PrescriptionSummary,
   type SaleSummary,
 } from './api'
+import { findMedicineByBarcode } from './barcode'
 
 type SaleLine = { medicineId: string; quantity: string }
 const emptyLine = (): SaleLine => ({ medicineId: '', quantity: '1' })
@@ -21,6 +22,7 @@ export function Dispensing() {
   const [prescriptionId, setPrescriptionId] = useState('')
   const [coveredMedicineIds, setCoveredMedicineIds] = useState<string[]>([])
   const [lines, setLines] = useState<SaleLine[]>([emptyLine()])
+  const [barcode, setBarcode] = useState('')
   const [overrideReasons, setOverrideReasons] = useState<Record<string, string>>({})
   const [draftReasons, setDraftReasons] = useState<Record<string, string>>({})
   const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({})
@@ -40,11 +42,6 @@ export function Dispensing() {
       setPatients(patientItems)
       setPrescriptions(prescriptionItems)
       setDrafts(draftItems)
-      setLines((current) =>
-        current.map((line) =>
-          line.medicineId ? line : { ...line, medicineId: medicineItems[0]?.id || '' },
-        ),
-      )
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : 'Could not load the dispensing workspace.',
@@ -86,6 +83,38 @@ export function Dispensing() {
     )
   }
 
+  function scanMedicine(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+    const matched = findMedicineByBarcode(medicines, barcode)
+    if (!matched) {
+      setError(
+        `Barcode “${barcode.trim()}” is not assigned to an active medicine. Ask an administrator to add it in the catalogue.`,
+      )
+      return
+    }
+
+    setLines((current) => {
+      const existingIndex = current.findIndex((line) => line.medicineId === matched.id)
+      if (existingIndex >= 0) {
+        return current.map((line, index) =>
+          index === existingIndex
+            ? { ...line, quantity: String(Number(line.quantity || 0) + 1) }
+            : line,
+        )
+      }
+      const emptyIndex = current.findIndex((line) => !line.medicineId)
+      if (emptyIndex >= 0)
+        return current.map((line, index) =>
+          index === emptyIndex ? { medicineId: matched.id, quantity: '1' } : line,
+        )
+      return [...current, { medicineId: matched.id, quantity: '1' }]
+    })
+    setBarcode('')
+    setSuccess(`${matched.name} added to the sale.`)
+  }
+
   async function prepareAndSubmit(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
@@ -111,7 +140,7 @@ export function Dispensing() {
       setPrescriptionId('')
       setCoveredMedicineIds([])
       setOverrideReasons({})
-      setLines([{ ...emptyLine(), medicineId: medicines[0]?.id || '' }])
+      setLines([emptyLine()])
       setSuccess(
         `Sale sent to the cashier. Total: ${(submitted.totalMinor / 100).toFixed(2)} ${submitted.currency}.`,
       )
@@ -189,6 +218,28 @@ export function Dispensing() {
           {success}
         </p>
       )}
+      <form className="scanner-panel" onSubmit={scanMedicine}>
+        <div>
+          <strong>Scan medicine barcode</strong>
+          <span>
+            Keep this field selected, then scan. Scanning the same medicine increases its quantity.
+          </span>
+        </div>
+        <label>
+          <span className="sr-only">Medicine barcode</span>
+          <input
+            autoFocus
+            autoComplete="off"
+            maxLength={128}
+            placeholder="Scan barcode and press Enter"
+            value={barcode}
+            onChange={(event) => setBarcode(event.target.value)}
+          />
+        </label>
+        <button className="secondary-button" type="submit" disabled={!barcode.trim()}>
+          Add scanned medicine
+        </button>
+      </form>
       <form className="sale-form" onSubmit={(event) => void prepareAndSubmit(event)}>
         <div className="sale-meta">
           <label>
@@ -221,12 +272,7 @@ export function Dispensing() {
           <button
             className="secondary-button"
             type="button"
-            onClick={() =>
-              setLines((current) => [
-                ...current,
-                { ...emptyLine(), medicineId: medicines[0]?.id || '' },
-              ])
-            }
+            onClick={() => setLines((current) => [...current, emptyLine()])}
           >
             Add medicine
           </button>

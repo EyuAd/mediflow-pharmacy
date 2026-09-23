@@ -37,4 +37,24 @@ public sealed class CatalogueTests
         Assert.False(medicine.IsActive);
         Assert.NotEqual(Guid.Empty, medicine.Id);
     }
+
+    [Fact]
+    public void MedicineTrimsAndStoresScannerBarcode()
+    {
+        var medicine = new Medicine(
+            Guid.NewGuid(), Guid.NewGuid(), "Paracetamol", null, "500 mg",
+            "Tablet", "Tablet", false, 20, UtcNow, "  8901234567890  ");
+
+        Assert.Equal("8901234567890", medicine.Barcode);
+    }
+
+    [Fact]
+    public void MedicineRejectsControlCharactersInBarcode()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => new Medicine(
+            Guid.NewGuid(), Guid.NewGuid(), "Paracetamol", null, "500 mg",
+            "Tablet", "Tablet", false, 20, UtcNow, "ABC\n1234"));
+
+        Assert.Contains("control characters", exception.Message);
+    }
 }

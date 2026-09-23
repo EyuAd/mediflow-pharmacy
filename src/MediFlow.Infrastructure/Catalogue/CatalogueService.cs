@@ -3,6 +3,7 @@ using MediFlow.Domain.Auditing;
 using MediFlow.Domain.Catalogue;
 using MediFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MediFlow.Infrastructure.Catalogue;
 
@@ -41,7 +42,8 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
             var term = search.Trim();
             query = query.Where(item =>
                 EF.Functions.ILike(item.Name, $"%{term}%") ||
-                (item.GenericName != null && EF.Functions.ILike(item.GenericName, $"%{term}%")));
+                (item.GenericName != null && EF.Functions.ILike(item.GenericName, $"%{term}%")) ||
+                (item.Barcode != null && item.Barcode == term));
         }
 
         return await query
@@ -57,6 +59,7 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
                 item.SellingUnit,
                 item.RequiresPrescription,
                 item.ReorderLevel,
+                item.Barcode,
                 item.IsActive))
             .ToListAsync(cancellationToken);
     }
@@ -64,11 +67,12 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
     public async Task<MedicineSummary> CreateMedicineAsync(SaveMedicineRequest request, Guid actorUserId, CancellationToken cancellationToken)
     {
         var category = await ActiveCategoryAsync(request.CategoryId, cancellationToken);
+        await EnsureBarcodeAvailableAsync(request.Barcode, null, cancellationToken);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var medicine = NewMedicine(request, utcNow);
         dbContext.Medicines.Add(medicine);
         AddAudit(actorUserId, "medicine.created", "Medicine", medicine.Id, utcNow);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await SaveMedicineChangesAsync(cancellationToken);
         return ToSummary(medicine, category.Name);
     }
 
@@ -77,11 +81,16 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
         var medicine = await dbContext.Medicines.SingleOrDefaultAsync(item => item.Id == medicineId, cancellationToken)
             ?? throw new KeyNotFoundException("Medicine was not found.");
         var category = await ActiveCategoryAsync(request.CategoryId, cancellationToken);
-        medicine.SetDetails(request.Name, request.GenericName, request.Strength, request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel);
+        await EnsureBarcodeAvailableAsync(request.Barcode, medicineId, cancellationToken);
+        var previousBarcode = medicine.Barcode;
+        medicine.SetDetails(request.Name, request.GenericName, request.Strength, request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel, request.Barcode);
         medicine.ChangeCategory(request.CategoryId);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         AddAudit(actorUserId, "medicine.updated", "Medicine", medicine.Id, utcNow);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        if (!string.Equals(previousBarcode, medicine.Barcode, StringComparison.Ordinal))
+            dbContext.AuditEvents.Add(new AuditEvent(Guid.NewGuid(), actorUserId, "medicine.barcode_changed", "Medicine",
+                medicine.Id.ToString(), medicine.Barcode is null ? "Barcode removed." : previousBarcode is null ? "Barcode assigned." : "Barcode changed.", utcNow));
+        await SaveMedicineChangesAsync(cancellationToken);
         return ToSummary(medicine, category.Name);
     }
 
@@ -103,11 +112,32 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
 
     private static Medicine NewMedicine(SaveMedicineRequest request, DateTime utcNow) => new(
         Guid.NewGuid(), request.CategoryId, request.Name, request.GenericName, request.Strength,
-        request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel, utcNow);
+        request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel, utcNow, request.Barcode);
 
     private static MedicineSummary ToSummary(Medicine item, string categoryName) => new(
         item.Id, item.CategoryId, categoryName, item.Name, item.GenericName, item.Strength,
-        item.DosageForm, item.SellingUnit, item.RequiresPrescription, item.ReorderLevel, item.IsActive);
+        item.DosageForm, item.SellingUnit, item.RequiresPrescription, item.ReorderLevel, item.Barcode, item.IsActive);
+
+    private async Task EnsureBarcodeAvailableAsync(string? barcode, Guid? medicineId, CancellationToken cancellationToken)
+    {
+        var normalized = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
+        if (normalized is null) return;
+        if (await dbContext.Medicines.AnyAsync(item => item.Barcode == normalized && item.Id != medicineId, cancellationToken))
+            throw new InvalidOperationException("This barcode is already assigned to another medicine.");
+    }
+
+    private async Task SaveMedicineChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_medicines_Barcode" })
+        {
+            throw new InvalidOperationException("This barcode is already assigned to another medicine.", exception);
+        }
+    }
 
     private void AddAudit(Guid actorUserId, string action, string entityType, Guid entityId, DateTime utcNow)
     {

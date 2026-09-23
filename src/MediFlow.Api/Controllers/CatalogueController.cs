@@ -62,6 +62,10 @@ public sealed class CatalogueController(ICatalogueService catalogueService) : Co
         {
             return ValidationError(exception.Message);
         }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
     }
 
     [HttpPut("medicines/{medicineId:guid}")]
@@ -79,6 +83,10 @@ public sealed class CatalogueController(ICatalogueService catalogueService) : Co
         catch (KeyNotFoundException)
         {
             return NotFound();
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { message = exception.Message });
         }
     }
 

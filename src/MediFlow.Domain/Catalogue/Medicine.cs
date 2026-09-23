@@ -16,7 +16,8 @@ public sealed class Medicine
         string sellingUnit,
         bool requiresPrescription,
         decimal reorderLevel,
-        DateTime createdAtUtc)
+        DateTime createdAtUtc,
+        string? barcode = null)
     {
         if (id == Guid.Empty)
         {
@@ -30,7 +31,7 @@ public sealed class Medicine
 
         Id = id;
         CategoryId = categoryId;
-        SetDetails(name, genericName, strength, dosageForm, sellingUnit, requiresPrescription, reorderLevel);
+        SetDetails(name, genericName, strength, dosageForm, sellingUnit, requiresPrescription, reorderLevel, barcode);
         IsActive = true;
         CreatedAtUtc = createdAtUtc.Kind == DateTimeKind.Utc ? createdAtUtc : createdAtUtc.ToUniversalTime();
     }
@@ -55,6 +56,8 @@ public sealed class Medicine
 
     public decimal ReorderLevel { get; private set; }
 
+    public string? Barcode { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public DateTime CreatedAtUtc { get; private set; }
@@ -66,7 +69,8 @@ public sealed class Medicine
         string dosageForm,
         string sellingUnit,
         bool requiresPrescription,
-        decimal reorderLevel)
+        decimal reorderLevel,
+        string? barcode = null)
     {
         Name = Required(name, 2, 160, "Medicine name");
         GenericName = Optional(genericName, 160, "Generic name");
@@ -80,6 +84,7 @@ public sealed class Medicine
 
         RequiresPrescription = requiresPrescription;
         ReorderLevel = reorderLevel;
+        Barcode = NormalizeBarcode(barcode);
     }
 
     public void SetActive(bool isActive) => IsActive = isActive;
@@ -102,6 +107,17 @@ public sealed class Medicine
             throw new ArgumentException($"{field} must contain {minimum} to {maximum} characters.");
         }
 
+        return trimmed;
+    }
+
+    private static string? NormalizeBarcode(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        if (trimmed.Length is < 4 or > 128)
+            throw new ArgumentException("Barcode must contain 4 to 128 characters.", nameof(value));
+        if (trimmed.Any(char.IsControl))
+            throw new ArgumentException("Barcode cannot contain control characters.", nameof(value));
         return trimmed;
     }
 

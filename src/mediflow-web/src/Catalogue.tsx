@@ -15,6 +15,7 @@ const emptyMedicine: SaveMedicineInput = {
   sellingUnit: '',
   requiresPrescription: false,
   reorderLevel: 0,
+  barcode: '',
 }
 
 export function Catalogue({ canManage }: { canManage: boolean }) {
@@ -23,6 +24,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
   const [search, setSearch] = useState('')
   const [categoryName, setCategoryName] = useState('')
   const [medicine, setMedicine] = useState<SaveMedicineInput>(emptyMedicine)
+  const [editingMedicineId, setEditingMedicineId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -83,13 +85,15 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
     }
   }
 
-  async function createMedicine(event: FormEvent) {
+  async function saveMedicine(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
     setError('')
     try {
-      await catalogueApi.createMedicine(medicine)
+      if (editingMedicineId) await catalogueApi.updateMedicine(editingMedicineId, medicine)
+      else await catalogueApi.createMedicine(medicine)
       setMedicine({ ...emptyMedicine, categoryId: medicine.categoryId })
+      setEditingMedicineId(null)
       setSearch('')
       await load('')
     } catch (reason) {
@@ -97,6 +101,30 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
     } finally {
       setSaving(false)
     }
+  }
+
+  function editMedicine(item: MedicineSummary) {
+    setEditingMedicineId(item.id)
+    setMedicine({
+      categoryId: item.categoryId,
+      name: item.name,
+      genericName: item.genericName,
+      strength: item.strength,
+      dosageForm: item.dosageForm,
+      sellingUnit: item.sellingUnit,
+      requiresPrescription: item.requiresPrescription,
+      reorderLevel: item.reorderLevel,
+      barcode: item.barcode,
+    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function cancelEdit() {
+    setEditingMedicineId(null)
+    setMedicine({
+      ...emptyMedicine,
+      categoryId: categories.find((item) => item.isActive)?.id ?? '',
+    })
   }
 
   async function toggleMedicine(item: MedicineSummary) {
@@ -150,11 +178,12 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
               Add category
             </button>
           </form>
-          <form className="medicine-form" onSubmit={(event) => void createMedicine(event)}>
+          <form className="medicine-form" onSubmit={(event) => void saveMedicine(event)}>
             <div className="form-title">
-              <h3>Add medicine</h3>
+              <h3>{editingMedicineId ? 'Edit medicine' : 'Add medicine'}</h3>
               <p className="muted">
-                Add medicine details here. Record batches and prices when receiving purchases.
+                Scan or type the package barcode. Record batches and prices when receiving
+                purchases.
               </p>
             </div>
             <label>
@@ -217,6 +246,17 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
               />
             </label>
             <label>
+              Barcode (optional)
+              <input
+                minLength={4}
+                maxLength={128}
+                autoComplete="off"
+                placeholder="Scan the package barcode"
+                value={medicine.barcode ?? ''}
+                onChange={(event) => setMedicine({ ...medicine, barcode: event.target.value })}
+              />
+            </label>
+            <label>
               Reorder level
               <input
                 min="0"
@@ -238,13 +278,20 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
               />{' '}
               Requires prescription
             </label>
-            <button
-              className="primary-button compact"
-              disabled={saving || categories.length === 0}
-              type="submit"
-            >
-              Save medicine
-            </button>
+            <div className="form-actions">
+              <button
+                className="primary-button compact"
+                disabled={saving || categories.length === 0}
+                type="submit"
+              >
+                {editingMedicineId ? 'Update medicine' : 'Save medicine'}
+              </button>
+              {editingMedicineId && (
+                <button className="secondary-button" type="button" onClick={cancelEdit}>
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
         </div>
       )}
@@ -252,7 +299,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
         <label className="search-field">
           <span className="sr-only">Search medicines</span>
           <input
-            placeholder="Search by brand or generic name"
+            placeholder="Search by name or barcode"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -275,6 +322,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                 <th>Medicine</th>
                 <th>Category</th>
                 <th>Form / unit</th>
+                <th>Barcode</th>
                 <th>Prescription</th>
                 <th>Reorder level</th>
                 <th>Status</th>
@@ -294,6 +342,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                   <td>
                     {item.dosageForm} / {item.sellingUnit}
                   </td>
+                  <td>{item.barcode ?? 'Not assigned'}</td>
                   <td>{item.requiresPrescription ? 'Required' : 'Not required'}</td>
                   <td>{item.reorderLevel}</td>
                   <td>
@@ -303,13 +352,22 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                   </td>
                   {canManage && (
                     <td>
-                      <button
-                        className="text-button"
-                        type="button"
-                        onClick={() => void toggleMedicine(item)}
-                      >
-                        {item.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
+                      <div className="row-actions">
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() => editMedicine(item)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="text-button"
+                          type="button"
+                          onClick={() => void toggleMedicine(item)}
+                        >
+                          {item.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </div>
                     </td>
                   )}
                 </tr>
