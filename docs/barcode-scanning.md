@@ -23,6 +23,16 @@ the quantity. An unknown or inactive barcode produces a warning; an
 administrator must assign it in the catalogue before it can be scanned into a
 sale. Manual medicine selection remains available.
 
+Use **Find a medicine** to type a brand or generic name, strength, batch number,
+or barcode. Matching is case-insensitive and accepts part of a name or number.
+Results show batch numbers, expiry dates and quantities on hand, including expired
+and depleted batches with labels. Stock on hand includes reserved stock. Select
+**Add to sale** to add one unit, or increase the existing line by one.
+Batch searches identify the medicine; they do not select a particular batch for
+dispensing. Submission still reserves unexpired stock by earliest expiry, and
+the server checks availability. Results are limited to 20 medicines at a time;
+refine the search to find additional matches.
+
 ## Receiving purchases
 
 Select **Scan received medicine** on the Purchases screen. Scanning identifies

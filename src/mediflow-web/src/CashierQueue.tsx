@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { salesApi, type ReceiptDetails, type SaleSummary } from './api'
+import { paymentReference } from './paymentReference'
+import { moneyMinor } from './invoiceImport'
 
 type PaymentLine = { method: string; amount: string; reference: string }
 const paymentMethods = [
@@ -57,14 +59,16 @@ export function CashierQueue() {
     setProcessingId(sale.id)
     setError('')
     try {
-      completionKeys.current[sale.id] ??= crypto.randomUUID()
+      const payments = paymentLines[sale.id].map((line) => {
+        const amountMinor = moneyMinor(line.amount)
+        if (amountMinor === null || amountMinor <= 0)
+          throw new Error('Enter a positive payment amount with no more than two decimal places.')
+        return { method: line.method, amountMinor, reference: line.reference || null }
+      })
+      completionKeys.current[sale.id] ??= paymentReference()
       const completed = await salesApi.completePayment(sale.id, {
         idempotencyKey: completionKeys.current[sale.id],
-        payments: paymentLines[sale.id].map((line) => ({
-          method: line.method,
-          amountMinor: Math.round(Number(line.amount) * 100),
-          reference: line.reference || null,
-        })),
+        payments,
       })
       setReceipt(completed)
       delete completionKeys.current[sale.id]
@@ -100,7 +104,7 @@ export function CashierQueue() {
         {sales.map((sale) => {
           const lines = paymentLines[sale.id] || []
           const enteredMinor = lines.reduce(
-            (total, line) => total + Math.round((Number(line.amount) || 0) * 100),
+            (total, line) => total + (moneyMinor(line.amount) ?? NaN),
             0,
           )
           return (
@@ -240,7 +244,7 @@ function Receipt({ receipt, onClose }: { receipt: ReceiptDetails; onClose: () =>
       </div>
       <article className="receipt-paper">
         <header>
-          <p className="eyebrow">MediFlow Pharmacy</p>
+          <p className="eyebrow">MediFlow</p>
           <h2 id="receipt-title">Payment receipt</h2>
           <strong>{receipt.receiptNumber}</strong>
           <p>{new Date(receipt.completedAtUtc).toLocaleString()}</p>

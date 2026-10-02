@@ -8,6 +8,7 @@ using MediFlow.Domain.Identity;
 using MediFlow.Domain.Sales;
 using MediFlow.Infrastructure.Backups;
 using MediFlow.Infrastructure.Catalogue;
+using MediFlow.Infrastructure.Identity;
 using MediFlow.Infrastructure.Inventory;
 using MediFlow.Infrastructure.Persistence;
 using MediFlow.Infrastructure.Reports;
@@ -75,6 +76,116 @@ public sealed class DatabaseWorkflowTests : IAsyncLifetime
             await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{_name}_restore\" WITH (FORCE)");
             await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{_name}\" WITH (FORCE)");
         }
+    }
+
+    [PostgreSqlFact]
+    public async Task SessionRevocationSurvivesReactivationAndPasswordRecovery()
+    {
+        await using (var db = Db())
+        {
+            var identity = new IdentityService(db, new Argon2PasswordHasher(), TimeProvider.System);
+            Assert.NotNull(await identity.ValidateSessionAsync(_pharmacist, 1, Ct));
+            await identity.SetUserActiveAsync(_pharmacist, false, _admin, Ct);
+        }
+        await using (var db = Db())
+        {
+            var identity = new IdentityService(db, new Argon2PasswordHasher(), TimeProvider.System);
+            Assert.Null(await identity.ValidateSessionAsync(_pharmacist, 1, Ct));
+            await identity.SetUserActiveAsync(_pharmacist, true, _admin, Ct);
+            Assert.Null(await identity.ValidateSessionAsync(_pharmacist, 1, Ct));
+            Assert.NotNull(await identity.ValidateSessionAsync(_pharmacist, 2, Ct));
+            (await db.Users.FindAsync(_pharmacist))!.ResetPassword("synthetic-recovery-hash");
+            await db.SaveChangesAsync();
+        }
+        await using var verify = Db();
+        var session = new IdentityService(verify, new Argon2PasswordHasher(), TimeProvider.System);
+        Assert.Null(await session.ValidateSessionAsync(_pharmacist, 2, Ct));
+        Assert.NotNull(await session.ValidateSessionAsync(_pharmacist, 3, Ct));
+    }
+
+    [PostgreSqlFact]
+    public async Task CurrentStockReportReconcilesReservationsPaymentsReturnsAndSections()
+    {
+        var now = DateTime.UtcNow;
+        Guid cosmetic;
+        await using (var db = Db())
+        {
+            var category = await db.Medicines.Where(item => item.Id == _medicine).Select(item => item.CategoryId).SingleAsync();
+            cosmetic = (await new CatalogueService(db, TimeProvider.System).CreateMedicineAsync(
+                new(category, "Lotion", null, null, "Lotion", "Bottle", false, 0, null, "Cosmetic"), _admin, Ct)).Id;
+            var supplier = await db.Suppliers.Select(item => item.Id).FirstAsync();
+            await new InventoryService(db, TimeProvider.System).ReceivePurchaseAsync(new(supplier, "COS-STOCK",
+                [new(cosmetic, "00123", DateOnly.FromDateTime(now).AddYears(1), 5, 200, 500)]), _admin, Ct);
+        }
+        var draft = await WithSales(service => service.CreateDraftAsync(new(null, null, [new(_medicine, 2), new(cosmetic, 1)]), _pharmacist, Ct));
+        await WithSales(service => service.SubmitAsync(draft.Id, new([]), _pharmacist, false, Ct));
+        await using (var db = Db())
+        {
+            var reports = new ReportService(db, TimeProvider.System);
+            var report = await reports.GetCurrentStockReportAsync(null, false, Ct);
+            Assert.Equal(2, report.ProductCount);
+            Assert.Equal(7000, report.StockValueMinor);
+            Assert.Equal(12500, report.RetailValueMinor);
+            var medicine = Assert.Single(report.Rows, row => row.ProductId == _medicine);
+            Assert.Equal(10, medicine.QuantityOnHand);
+            Assert.Equal(2, medicine.ReservedQuantity);
+            Assert.Equal(8, medicine.AvailableQuantity);
+            var cosmetics = await reports.GetCurrentStockReportAsync("Cosmetic", false, Ct);
+            Assert.Equal("00123", Assert.Single(cosmetics.Rows).BatchNumber);
+            Assert.Equal(1000, cosmetics.StockValueMinor);
+            await Assert.ThrowsAsync<ArgumentException>(() => reports.GetCurrentStockReportAsync("Other", false, Ct));
+        }
+        var receipt = await WithSales(service => service.CompleteSaleAsync(draft.Id, new(Guid.NewGuid(), [new("Cash", 2500, null)]), _cashier, Ct));
+        await using (var db = Db())
+        {
+            var returns = new ReturnService(db, TimeProvider.System);
+            var approval = await returns.ApproveAsync(new(draft.Id, "Synthetic return", [new(receipt.Sale.Items.Single(item => item.MedicineId == cosmetic).Id, 1)]), _admin, Ct);
+            await returns.ExecuteAsync(approval.Id, new(Guid.NewGuid(), "Cash", null), _cashier, Ct);
+        }
+        await using var verify = Db();
+        var stock = await new ReportService(verify, TimeProvider.System).GetCurrentStockReportAsync(null, true, Ct);
+        Assert.All(stock.Rows, row => Assert.Equal(0, row.ReservedQuantity));
+        Assert.Equal(5800, stock.StockValueMinor);
+        var inventory = await new ReportService(verify, TimeProvider.System).GetInventoryReportAsync(Ct);
+        Assert.Equal(inventory.InventoryCostMinor, stock.StockValueMinor);
+        Assert.Equal(inventory.PotentialRetailMinor, stock.RetailValueMinor);
+    }
+
+    [PostgreSqlFact]
+    public async Task CosmeticsUseThePharmacistQueueAndSplitMixedReceiptRevenue()
+    {
+        Guid cosmeticId;
+        await using (var db = Db())
+        {
+            var categoryId = await db.Medicines.Where(item => item.Id == _medicine).Select(item => item.CategoryId).SingleAsync();
+            var catalogue = new CatalogueService(db, TimeProvider.System);
+            var input = new SaveMedicineRequest(categoryId, "Body lotion", null, null, "Lotion", "Bottle", false, 2,
+                "COSMETIC123", "Cosmetic", "Test brand", "200 ml", null);
+            var cosmetic = await catalogue.CreateMedicineAsync(input, _admin, Ct);
+            cosmeticId = cosmetic.Id;
+            Assert.False(cosmetic.RequiresPrescription);
+            Assert.Equal("Cosmetic", cosmetic.ProductKind);
+            await Assert.ThrowsAsync<ArgumentException>(() => catalogue.UpdateMedicineAsync(cosmetic.Id, input with { ProductKind = "Medicine" }, _admin, Ct));
+            var supplier = await db.Suppliers.Select(item => item.Id).FirstAsync();
+            await new InventoryService(db, TimeProvider.System).ReceivePurchaseAsync(new(supplier, "COS-001",
+                [new(cosmeticId, "COS-BATCH", DateOnly.FromDateTime(DateTime.UtcNow).AddYears(1), 5, 800, 1500)]), _admin, Ct);
+        }
+        var draft = await WithSales(s => s.CreateDraftAsync(new(null, null, [new(_medicine, 1), new(cosmeticId, 2)]), _pharmacist, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => WithSales(s => s.CompleteSaleAsync(draft.Id,
+            new(Guid.NewGuid(), [new("Cash", 4000, null)]), _cashier, Ct)));
+        await WithSales(s => s.SubmitAsync(draft.Id, new([]), _pharmacist, false, Ct));
+        var receipt = await WithSales(s => s.CompleteSaleAsync(draft.Id, new(Guid.NewGuid(), [new("Cash", 4000, null)]), _cashier, Ct));
+        await using var verify = Db();
+        var returns = new ReturnService(verify, TimeProvider.System);
+        var approved = await returns.ApproveAsync(new(draft.Id, "Unopened cosmetic returned", [new(receipt.Sale.Items.Single(item => item.MedicineId == cosmeticId).Id, 1)]), _admin, Ct);
+        await returns.ExecuteAsync(approved.Id, new(Guid.NewGuid(), "Cash", null), _cashier, Ct);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
+        var report = await new ReportService(verify, TimeProvider.System).GetFinancialReportAsync(today, today, Ct);
+        var cosmetics = Assert.Single(report.ProductKinds!, item => item.ProductKind == "Cosmetic");
+        Assert.Equal(3000, cosmetics.GrossSalesMinor);
+        Assert.Equal(1500, cosmetics.ReturnsMinor);
+        Assert.Equal(1500, cosmetics.NetRevenueMinor);
+        Assert.Equal(report.NetRevenueMinor, report.ProductKinds!.Sum(item => item.NetRevenueMinor));
     }
 
     [PostgreSqlFact]

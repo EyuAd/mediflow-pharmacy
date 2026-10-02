@@ -27,7 +27,26 @@ describe('Dispensing barcode scanner', () => {
         Promise.resolve({
           ok: true,
           status: 200,
-          json: async () => (input.includes('/catalogue/medicines') ? [medicine] : []),
+          json: async () =>
+            input.includes('/catalogue/medicines')
+              ? [medicine]
+              : input.includes('/stock/batches')
+                ? [
+                    {
+                      batchId: 'batch-1',
+                      medicineId: medicine.id,
+                      medicineName: medicine.name,
+                      strength: medicine.strength,
+                      batchNumber: 'LOT-ABC-123',
+                      expiryDate: '2030-01-01',
+                      quantityOnHand: 10,
+                      sellingPriceMinor: 500,
+                      currency: 'ETB',
+                      isExpired: false,
+                      expiresSoon: false,
+                    },
+                  ]
+                : [],
         }),
       ),
     )
@@ -41,7 +60,7 @@ describe('Dispensing barcode scanner', () => {
     fireEvent.submit(scanner.closest('form')!)
     expect(await screen.findByText('Paracetamol added to the sale.')).toBeInTheDocument()
 
-    const medicineSelect = screen.getByLabelText('Medicine') as HTMLSelectElement
+    const medicineSelect = screen.getByLabelText('Product') as HTMLSelectElement
     expect(medicineSelect.value).toBe('medicine-1')
     expect(screen.getByLabelText('Quantity')).toHaveValue(1)
 
@@ -56,6 +75,21 @@ describe('Dispensing barcode scanner', () => {
     fireEvent.change(scanner, { target: { value: 'UNKNOWN-123' } })
     fireEvent.submit(scanner.closest('form')!)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('not assigned to an active medicine')
+    expect(await screen.findByRole('alert')).toHaveTextContent('not assigned to an active product')
+  })
+
+  it('finds a medicine by partial name and batch number, then adds to the same sale line', async () => {
+    render(<Dispensing />)
+    const search = screen.getByLabelText('Search by product name or batch number')
+    fireEvent.change(search, { target: { value: '  parac  ' } })
+    const add = await screen.findByRole('button', { name: 'Add Paracetamol 500 mg to sale' })
+    expect(screen.getByText('Batch LOT-ABC-123')).toBeInTheDocument()
+    fireEvent.click(add)
+    expect(screen.getByLabelText('Product')).toHaveValue(medicine.id)
+    fireEvent.change(search, { target: { value: 'abc-123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add Paracetamol 500 mg to sale' }))
+    expect(screen.getByLabelText('Quantity')).toHaveValue(2)
+    fireEvent.change(search, { target: { value: 'missing-batch' } })
+    expect(screen.getByText('No matching products or batches found.')).toBeInTheDocument()
   })
 })

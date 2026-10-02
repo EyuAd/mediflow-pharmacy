@@ -17,6 +17,7 @@ const methodLabels: Record<string, string> = {
 }
 type ExportKind =
   | 'financial-summary'
+  | 'product-sections'
   | 'payment-methods'
   | 'daily-totals'
   | 'completed-sales'
@@ -79,6 +80,19 @@ export function FinancialReports() {
         ['Estimated cost', amount(report.estimatedCostMinor), report.currency],
         ['Estimated gross profit', amount(report.estimatedGrossProfitMinor), report.currency],
       ]
+    } else if (exportKind === 'product-sections') {
+      headers = [
+        'Product section',
+        `Gross sales (${report.currency})`,
+        `Returns (${report.currency})`,
+        `Net revenue (${report.currency})`,
+      ]
+      rows = (report.productKinds ?? []).map((item) => [
+        item.productKind === 'Cosmetic' ? 'Cosmetics' : 'Medicines',
+        amount(item.grossSalesMinor),
+        amount(item.returnsMinor),
+        amount(item.netRevenueMinor),
+      ])
     } else if (exportKind === 'payment-methods') {
       headers = [
         'Method',
@@ -153,7 +167,7 @@ export function FinancialReports() {
       headers = ['Metric', 'Value', 'Unit']
       rows = [
         ['Generated at', inventory.generatedAtUtc, 'UTC'],
-        ['Medicines', inventory.medicineCount, 'count'],
+        ['Products', inventory.medicineCount, 'count'],
         ['Stocked batches', inventory.batchCount, 'count'],
         ['Units on hand', inventory.totalUnitsOnHand, 'units'],
         ['Inventory cost', amount(inventory.inventoryCostMinor), inventory.currency],
@@ -162,7 +176,7 @@ export function FinancialReports() {
         ['Expired stock cost', amount(inventory.expiredCostMinor), inventory.currency],
       ]
     } else if (inventory && exportKind === 'low-stock') {
-      headers = ['Medicine', 'Strength', 'On hand', 'Reserved', 'Available', 'Reorder level']
+      headers = ['Product', 'Strength', 'On hand', 'Reserved', 'Available', 'Reorder level']
       rows = inventory.lowStockItems.map((item) => [
         item.medicineName,
         item.strength,
@@ -173,7 +187,7 @@ export function FinancialReports() {
       ])
     } else if (inventory && exportKind === 'expiry-risk') {
       headers = [
-        'Medicine',
+        'Product',
         'Batch',
         'Expiry date',
         'Priority',
@@ -240,10 +254,11 @@ export function FinancialReports() {
             <option value="financial-summary">Financial summary</option>
             <option value="payment-methods">Collections by method</option>
             <option value="daily-totals">Daily totals</option>
+            <option value="product-sections">Medicines and cosmetics</option>
             <option value="completed-sales">Completed sales details</option>
             <option value="returns">Completed returns details</option>
             <option value="inventory-summary">Inventory summary</option>
-            <option value="low-stock">Low-stock medicines</option>
+            <option value="low-stock">Low-stock products</option>
             <option value="expiry-risk">Expiry risk</option>
           </select>
         </label>
@@ -269,7 +284,7 @@ export function FinancialReports() {
       {report && !loading && (
         <div className="report-print-area">
           <header className="report-print-header">
-            <p className="eyebrow">MediFlow Pharmacy</p>
+            <p className="eyebrow">MediFlow</p>
             <h2>Financial summary</h2>
             <p>
               {report.from} through {report.to} · Generated {new Date().toLocaleString()}
@@ -314,6 +329,36 @@ export function FinancialReports() {
               <small>Net revenue less estimated cost</small>
             </article>
           </div>
+          {!!report.productKinds?.length && (
+            <section>
+              <h3>Revenue by product section</h3>
+              <p className="muted">
+                Mixed receipts are split by their product lines. Returns use their completion date.
+              </p>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Section</th>
+                      <th>Gross sales</th>
+                      <th>Returns</th>
+                      <th>Net revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.productKinds.map((item) => (
+                      <tr key={item.productKind}>
+                        <td>{item.productKind === 'Cosmetic' ? 'Cosmetics' : 'Medicines'}</td>
+                        <td>{money(item.grossSalesMinor)}</td>
+                        <td>{money(item.returnsMinor)}</td>
+                        <td>{money(item.netRevenueMinor)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
           <div className="report-columns">
             <section>
               <h3>Collections by method</h3>
@@ -475,12 +520,12 @@ export function FinancialReports() {
               </div>
               <div className="report-columns">
                 <section>
-                  <h3>Low-stock medicines</h3>
+                  <h3>Low-stock products</h3>
                   <div className="table-wrap">
                     <table>
                       <thead>
                         <tr>
-                          <th>Medicine</th>
+                          <th>Product</th>
                           <th>On hand</th>
                           <th>Reserved</th>
                           <th>Available</th>
@@ -504,7 +549,7 @@ export function FinancialReports() {
                     </table>
                     {inventory.lowStockItems.length === 0 && (
                       <p className="table-message">
-                        No medicines are at or below their reorder level.
+                        No products are at or below their reorder level.
                       </p>
                     )}
                   </div>
@@ -515,7 +560,7 @@ export function FinancialReports() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Medicine</th>
+                          <th>Product</th>
                           <th>Batch</th>
                           <th>Expiry</th>
                           <th>Quantity</th>

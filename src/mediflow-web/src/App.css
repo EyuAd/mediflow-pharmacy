@@ -34,7 +34,7 @@ h2 {
 }
 .login-layout {
   display: grid;
-  grid-template-columns: minmax(20rem, 1.05fr) minmax(24rem, 0.95fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   min-height: 100vh;
 }
 .brand-panel {
@@ -54,20 +54,17 @@ h2 {
   line-height: 1.7;
   max-width: 34rem;
 }
-.network-badge {
-  align-items: center;
-  display: flex;
-  font-weight: 700;
-  gap: 0.6rem;
-  margin-top: 2rem;
+.brand-panel .eyebrow {
+  color: #72dfb7;
 }
-.network-badge span,
-.server-status i {
-  background: #42d39c;
-  border-radius: 50%;
-  display: inline-block;
-  height: 0.65rem;
-  width: 0.65rem;
+.brand-panel,
+.login-panel,
+.login-card {
+  min-width: 0;
+}
+.login-card input {
+  width: 100%;
+  min-width: 0;
 }
 .login-panel {
   align-items: center;
@@ -225,6 +222,7 @@ nav button:hover {
   cursor: pointer;
   font-weight: 750;
   padding: 0.35rem 0;
+  white-space: nowrap;
 }
 .account-card .text-button {
   color: #c4e6db;
@@ -237,6 +235,16 @@ nav button:hover {
 }
 .workspace > header {
   margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.server-status[data-state='unavailable'] {
+  background: #fff0f0;
+  color: #a23232;
+}
+.server-status[data-state='checking'] {
+  background: #edf0ef;
+  color: #49675d;
 }
 .section-heading {
   flex-wrap: wrap;
@@ -270,6 +278,7 @@ td {
 .role-chip {
   display: inline-block;
   line-height: 1.4;
+  white-space: nowrap;
 }
 .user-form,
 .medicine-form,
@@ -1163,9 +1172,56 @@ td code {
   align-items: center;
   display: flex;
   gap: 1rem;
+  white-space: nowrap;
+}
+.row-actions > * {
+  flex-shrink: 0;
 }
 .row-actions a {
   text-decoration: none;
+}
+.catalogue-table {
+  min-width: 68rem;
+}
+.catalogue-table th:first-child {
+  min-width: 12rem;
+}
+.catalogue-table th:nth-child(2) {
+  min-width: 10rem;
+}
+.table-actions {
+  width: 12rem;
+}
+.backup-table {
+  min-width: 66rem;
+  table-layout: fixed;
+}
+.backup-created-column,
+.backup-integrity-column {
+  width: 11rem;
+}
+.backup-size-column {
+  width: 6rem;
+}
+.backup-checksum-column {
+  width: 9rem;
+}
+.backup-file-name {
+  display: block;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.backup-timestamp {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.backup-timestamp span {
+  display: block;
+  white-space: nowrap;
+}
+.backup-size,
+.backup-checksum {
+  white-space: nowrap;
 }
 .sr-only {
   clip: rect(0, 0, 0, 0);
@@ -1246,6 +1302,12 @@ td code {
   }
 }
 @media (max-width: 36rem) {
+  .login-panel {
+    padding: 1rem;
+  }
+  .login-card {
+    padding: 1.5rem;
+  }
   .purchasing-card,
   .patient-form,
   .clinical-meta,
@@ -1325,6 +1387,74 @@ td code {
   .report-columns {
     grid-template-columns: 1fr;
   }
+  .no-print {
+    display: none !important;
+  }
+  .current-stock-print .table-wrap {
+    overflow: visible;
+  }
+  .current-stock-print table {
+    min-width: 0;
+    width: 100%;
+    font-size: 9pt;
+  }
+  .current-stock-print th,
+  .current-stock-print td {
+    padding: 0.3rem;
+    overflow-wrap: anywhere;
+  }
+  .current-stock-print thead {
+    display: table-header-group;
+  }
+  .current-stock-print tr {
+    break-inside: avoid;
+  }
+  .current-stock-print {
+    page: stock-report;
+    position: static;
+  }
+  body:has(.current-stock-print) {
+    page: stock-report;
+    background: white;
+  }
+  body:has(.current-stock-print) #root,
+  body:has(.current-stock-print) .application-shell {
+    min-height: 0;
+  }
+  body:has(.current-stock-print) .application-shell {
+    display: block;
+  }
+  body:has(.current-stock-print) aside,
+  body:has(.current-stock-print) .workspace > header {
+    display: none;
+  }
+  body:has(.current-stock-print) .workspace {
+    padding: 0;
+  }
+  .current-stock-print .metric-grid article {
+    padding: 0.5rem;
+  }
+  .current-stock-print .metric-grid strong {
+    font-size: 14pt;
+  }
+}
+@page stock-report {
+  size: A4 landscape;
+  margin: 12mm;
+}
+.report-view-tabs,
+.stock-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.report-view-tabs button[aria-pressed='true'] {
+  background: #12785d;
+  color: white;
+}
+.stock-report-header {
+  margin-bottom: 1.5rem;
 }
 @media (max-width: 36rem) {
   .user-form {
@@ -1347,4 +1477,84 @@ td code {
   .expiry-stock-toolbar label {
     min-width: 0;
   }
+}
+.dispensing-search {
+  background: #fff;
+  border: 1px solid #d8e6e1;
+  border-radius: 18px;
+  padding: 24px;
+  margin: 24px 0;
+}
+
+.medicine-search-result {
+  border-top: 1px solid #d8e6e1;
+  padding: 16px 0;
+}
+
+.medicine-search-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.medicine-search-batches {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.medicine-search-batches li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 12px;
+  background: #f3f8f6;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.invoice-import {
+  margin: 24px 0;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #d8e6e1;
+  border-radius: 18px;
+}
+
+.invoice-import fieldset {
+  min-width: 0;
+  border: 1px solid #d8e6e1;
+  padding: 16px;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+
+.invoice-import label,
+.invoice-import details {
+  margin: 12px 0;
+}
+.invoice-import summary {
+  cursor: pointer;
+}
+.invoice-review-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 16px;
+}
+.invoice-review-fields input,
+.invoice-review-fields select {
+  width: 100%;
+  min-width: 0;
+}
+.invoice-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.invoice-check input {
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
 }

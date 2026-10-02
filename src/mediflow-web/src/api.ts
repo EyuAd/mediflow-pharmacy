@@ -22,6 +22,10 @@ export type CategorySummary = {
 }
 
 export type MedicineSummary = {
+  productKind?: 'Medicine' | 'Cosmetic'
+  brand?: string | null
+  size?: string | null
+  shade?: string | null
   id: string
   categoryId: string
   categoryName: string
@@ -37,6 +41,10 @@ export type MedicineSummary = {
 }
 
 export type SaveMedicineInput = {
+  productKind?: 'Medicine' | 'Cosmetic'
+  brand?: string | null
+  size?: string | null
+  shade?: string | null
   categoryId: string
   name: string
   genericName: string | null
@@ -214,6 +222,12 @@ export type SaleReturnSummary = {
   items: Array<{ saleItemId: string; medicineName: string; quantity: number; refundMinor: number }>
 }
 export type FinancialReport = {
+  productKinds?: Array<{
+    productKind: string
+    grossSalesMinor: number
+    returnsMinor: number
+    netRevenueMinor: number
+  }>
   from: string
   to: string
   currency: string
@@ -291,6 +305,36 @@ export type InventoryReport = {
     isExpired: boolean
   }>
 }
+export type CurrentStockRow = {
+  batchId: string
+  productId: string
+  productName: string
+  productKind: 'Medicine' | 'Cosmetic'
+  strength: string | null
+  sellingUnit: string
+  batchNumber: string
+  expiryDate: string
+  quantityOnHand: number
+  reservedQuantity: number
+  availableQuantity: number
+  unitCostMinor: number
+  sellingPriceMinor: number
+  stockValueMinor: number
+  retailValueMinor: number
+  isExpired: boolean
+  isActive: boolean
+}
+export type CurrentStockReport = {
+  generatedAtUtc: string
+  currency: string
+  productKind: 'Medicine' | 'Cosmetic' | null
+  includeZeroStock: boolean
+  productCount: number
+  batchCount: number
+  stockValueMinor: number
+  retailValueMinor: number
+  rows: CurrentStockRow[]
+}
 export type AuditEntrySummary = {
   id: string
   actorUserId: string | null
@@ -316,9 +360,16 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     ...options,
+  }).catch(() => {
+    throw new Error(
+      'Cannot reach the pharmacy server. Check the local network connection. If you were saving a payment or receiving stock, check its status before trying again.',
+    )
   })
 
   if (!response.ok) {
+    if (response.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/me') {
+      window.dispatchEvent(new Event('mediflow-session-expired'))
+    }
     const problem = await response.json().catch(() => null)
     const validationMessage = problem?.errors
       ? Object.values(problem.errors).flat().join(' ')
@@ -328,7 +379,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         problem?.detail ??
         problem?.message ??
         problem?.title ??
-        'Request failed.',
+        (response.status === 403
+          ? 'Your account does not have permission for this action.'
+          : 'The request could not be completed. Please try again or contact the administrator.'),
     )
   }
 
@@ -476,6 +529,7 @@ export const reportsApi = {
   financial: (from: string, to: string) =>
     request<FinancialReport>(`/api/reports/financial?${new URLSearchParams({ from, to })}`),
   inventory: () => request<InventoryReport>('/api/reports/inventory'),
+  stock: () => request<CurrentStockReport>('/api/reports/stock?includeZeroStock=true'),
 }
 
 export const auditApi = {

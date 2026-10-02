@@ -18,7 +18,16 @@ const emptyMedicine: SaveMedicineInput = {
   barcode: '',
 }
 
-export function Catalogue({ canManage }: { canManage: boolean }) {
+export function Catalogue({
+  canManage,
+  productKind = 'Medicine',
+}: {
+  canManage: boolean
+  productKind?: 'Medicine' | 'Cosmetic'
+}) {
+  const cosmetic = productKind === 'Cosmetic'
+  const singular = cosmetic ? 'cosmetic' : 'medicine'
+  const plural = cosmetic ? 'cosmetics' : 'medicines'
   const [categories, setCategories] = useState<CategorySummary[]>([])
   const [medicines, setMedicines] = useState<MedicineSummary[]>([])
   const [search, setSearch] = useState('')
@@ -39,7 +48,9 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
           catalogueApi.listMedicines(term, canManage),
         ])
         setCategories(categoryItems)
-        setMedicines(medicineItems)
+        setMedicines(
+          medicineItems.filter((item) => (item.productKind ?? 'Medicine') === productKind),
+        )
         setMedicine((current) =>
           current.categoryId
             ? current
@@ -54,7 +65,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
         setLoading(false)
       }
     },
-    [canManage],
+    [canManage, productKind],
   )
 
   useEffect(() => {
@@ -90,8 +101,13 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
     setSaving(true)
     setError('')
     try {
-      if (editingMedicineId) await catalogueApi.updateMedicine(editingMedicineId, medicine)
-      else await catalogueApi.createMedicine(medicine)
+      const input = {
+        ...medicine,
+        productKind,
+        requiresPrescription: cosmetic ? false : medicine.requiresPrescription,
+      }
+      if (editingMedicineId) await catalogueApi.updateMedicine(editingMedicineId, input)
+      else await catalogueApi.createMedicine(input)
       setMedicine({ ...emptyMedicine, categoryId: medicine.categoryId })
       setEditingMedicineId(null)
       setSearch('')
@@ -115,6 +131,9 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
       requiresPrescription: item.requiresPrescription,
       reorderLevel: item.reorderLevel,
       barcode: item.barcode,
+      brand: item.brand,
+      size: item.size,
+      shade: item.shade,
     })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -146,10 +165,10 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
       <div className="section-heading">
         <div>
           <p className="eyebrow">Inventory setup</p>
-          <h2 id="catalogue-title">Medicine catalogue</h2>
+          <h2 id="catalogue-title">{cosmetic ? 'Cosmetics catalogue' : 'Medicine catalogue'}</h2>
         </div>
         <span className="count-chip">
-          {medicines.length} {medicines.length === 1 ? 'medicine' : 'medicines'}
+          {medicines.length} {medicines.length === 1 ? singular : plural}
         </span>
       </div>
       {error && (
@@ -162,7 +181,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
           <form className="compact-card" onSubmit={(event) => void createCategory(event)}>
             <div>
               <h3>Add category</h3>
-              <p className="muted">Group medicines for faster lookup.</p>
+              <p className="muted">Group products for faster lookup.</p>
             </div>
             <label>
               Category name
@@ -180,10 +199,12 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
           </form>
           <form className="medicine-form" onSubmit={(event) => void saveMedicine(event)}>
             <div className="form-title">
-              <h3>{editingMedicineId ? 'Edit medicine' : 'Add medicine'}</h3>
+              <h3>{editingMedicineId ? `Edit ${singular}` : `Add ${singular}`}</h3>
               <p className="muted">
                 Scan or type the package barcode. Record batches and prices when receiving
                 purchases.
+                {cosmetic &&
+                  ' Cosmetics are sent through the pharmacist queue. Batch and expiry details are required when receiving stock.'}
               </p>
             </div>
             <label>
@@ -204,7 +225,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
               </select>
             </label>
             <label>
-              Brand or medicine name
+              {cosmetic ? 'Cosmetic product name' : 'Brand or medicine name'}
               <input
                 required
                 minLength={2}
@@ -212,26 +233,61 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                 onChange={(event) => setMedicine({ ...medicine, name: event.target.value })}
               />
             </label>
+            {!cosmetic && (
+              <label>
+                Generic name
+                <input
+                  value={medicine.genericName ?? ''}
+                  onChange={(event) =>
+                    setMedicine({ ...medicine, genericName: event.target.value })
+                  }
+                />
+              </label>
+            )}
+            {!cosmetic && (
+              <label>
+                Strength
+                <input
+                  placeholder="e.g., 500 mg"
+                  value={medicine.strength ?? ''}
+                  onChange={(event) => setMedicine({ ...medicine, strength: event.target.value })}
+                />
+              </label>
+            )}
+            {cosmetic && (
+              <>
+                <label>
+                  Brand (optional)
+                  <input
+                    maxLength={160}
+                    value={medicine.brand ?? ''}
+                    onChange={(event) => setMedicine({ ...medicine, brand: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Size (optional)
+                  <input
+                    maxLength={80}
+                    placeholder="e.g., 200 ml"
+                    value={medicine.size ?? ''}
+                    onChange={(event) => setMedicine({ ...medicine, size: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Shade (optional)
+                  <input
+                    maxLength={80}
+                    value={medicine.shade ?? ''}
+                    onChange={(event) => setMedicine({ ...medicine, shade: event.target.value })}
+                  />
+                </label>
+              </>
+            )}
             <label>
-              Generic name
-              <input
-                value={medicine.genericName ?? ''}
-                onChange={(event) => setMedicine({ ...medicine, genericName: event.target.value })}
-              />
-            </label>
-            <label>
-              Strength
-              <input
-                placeholder="e.g., 500 mg"
-                value={medicine.strength ?? ''}
-                onChange={(event) => setMedicine({ ...medicine, strength: event.target.value })}
-              />
-            </label>
-            <label>
-              Dosage form
+              {cosmetic ? 'Product form' : 'Dosage form'}
               <input
                 required
-                placeholder="e.g., tablet"
+                placeholder={cosmetic ? 'e.g., cream' : 'e.g., tablet'}
                 value={medicine.dosageForm}
                 onChange={(event) => setMedicine({ ...medicine, dosageForm: event.target.value })}
               />
@@ -240,7 +296,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
               Selling unit
               <input
                 required
-                placeholder="e.g., tablet"
+                placeholder={cosmetic ? 'e.g., bottle' : 'e.g., tablet'}
                 value={medicine.sellingUnit}
                 onChange={(event) => setMedicine({ ...medicine, sellingUnit: event.target.value })}
               />
@@ -268,23 +324,25 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                 }
               />
             </label>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={medicine.requiresPrescription}
-                onChange={(event) =>
-                  setMedicine({ ...medicine, requiresPrescription: event.target.checked })
-                }
-              />{' '}
-              Requires prescription
-            </label>
+            {!cosmetic && (
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={medicine.requiresPrescription}
+                  onChange={(event) =>
+                    setMedicine({ ...medicine, requiresPrescription: event.target.checked })
+                  }
+                />{' '}
+                Requires prescription
+              </label>
+            )}
             <div className="form-actions">
               <button
                 className="primary-button compact"
                 disabled={saving || categories.length === 0}
                 type="submit"
               >
-                {editingMedicineId ? 'Update medicine' : 'Save medicine'}
+                {editingMedicineId ? `Update ${singular}` : `Save ${singular}`}
               </button>
               {editingMedicineId && (
                 <button className="secondary-button" type="button" onClick={cancelEdit}>
@@ -297,7 +355,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
       )}
       <form className="catalogue-toolbar" onSubmit={(event) => void submitSearch(event)}>
         <label className="search-field">
-          <span className="sr-only">Search medicines</span>
+          <span className="sr-only">Search {plural}</span>
           <input
             placeholder="Search by name or barcode"
             value={search}
@@ -310,23 +368,23 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
       </form>
       <div className="table-wrap">
         {loading ? (
-          <p className="table-message">Loading medicines…</p>
+          <p className="table-message">Loading {plural}…</p>
         ) : medicines.length === 0 ? (
           <p className="table-message">
-            No medicines found. {canManage ? 'Add the first medicine above.' : ''}
+            No {plural} found. {canManage ? `Add the first ${singular} above.` : ''}
           </p>
         ) : (
-          <table>
+          <table className="catalogue-table">
             <thead>
               <tr>
-                <th>Medicine</th>
+                <th>{cosmetic ? 'Cosmetic' : 'Medicine'}</th>
                 <th>Category</th>
                 <th>Form / unit</th>
                 <th>Barcode</th>
-                <th>Prescription</th>
+                {!cosmetic && <th>Prescription</th>}
                 <th>Reorder level</th>
                 <th>Status</th>
-                {canManage && <th>Action</th>}
+                {canManage && <th className="table-actions">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -335,7 +393,12 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                   <td>
                     <strong>{item.name}</strong>
                     <span className="cell-note">
-                      {[item.genericName, item.strength].filter(Boolean).join(' · ') || '—'}
+                      {(cosmetic
+                        ? [item.brand, item.size, item.shade]
+                        : [item.genericName, item.strength]
+                      )
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
                     </span>
                   </td>
                   <td>{item.categoryName}</td>
@@ -343,7 +406,7 @@ export function Catalogue({ canManage }: { canManage: boolean }) {
                     {item.dosageForm} / {item.sellingUnit}
                   </td>
                   <td>{item.barcode ?? 'Not assigned'}</td>
-                  <td>{item.requiresPrescription ? 'Required' : 'Not required'}</td>
+                  {!cosmetic && <td>{item.requiresPrescription ? 'Required' : 'Not required'}</td>}
                   <td>{item.reorderLevel}</td>
                   <td>
                     <span className={`pill ${item.isActive ? 'active' : ''}`}>

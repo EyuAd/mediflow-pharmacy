@@ -9,6 +9,7 @@ namespace MediFlow.Infrastructure.Reports;
 public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider timeProvider) : IReportService
 {
     private static readonly TimeZoneInfo PharmacyTimeZone = ResolvePharmacyTimeZone();
+    private static readonly string[] ProductKinds = ["Medicine", "Cosmetic"];
 
     public async Task<FinancialReport> GetFinancialReportAsync(DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
     {
@@ -88,9 +89,25 @@ public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider time
                 row.Sale.TotalMinor - rowReturns - rowCost);
         }).ToArray();
 
+        var productSales = await (from item in dbContext.SaleItems.AsNoTracking()
+                                  join product in dbContext.Medicines on item.MedicineId equals product.Id
+                                  where saleIds.Contains(item.SaleId)
+                                  select new { product.ProductKind, item.LineTotalMinor }).ToListAsync(cancellationToken);
+        var productReturns = await (from item in dbContext.ReturnItems.AsNoTracking()
+                                    join saleItem in dbContext.SaleItems on item.SaleItemId equals saleItem.Id
+                                    join product in dbContext.Medicines on saleItem.MedicineId equals product.Id
+                                    where returnIds.Contains(item.ReturnId)
+                                    select new { product.ProductKind, item.RefundMinor }).ToListAsync(cancellationToken);
+        var productKinds = ProductKinds.Select(kind =>
+        {
+            var kindGross = productSales.Where(item => item.ProductKind == kind).Sum(item => item.LineTotalMinor);
+            var kindReturns = productReturns.Where(item => item.ProductKind == kind).Sum(item => item.RefundMinor);
+            return new ProductKindTotal(kind, kindGross, kindReturns, kindGross - kindReturns);
+        }).ToArray();
+
         return new FinancialReport(startDate, endDate, "ETB", sales.Count, gross, returnTotal, gross - returnTotal,
             cashCollected, creditReceivedToEnd - creditRefundedToEnd - creditRepaidToEnd, estimatedCost, gross - returnTotal - estimatedCost,
-            methods, daily, rows, returnRows);
+            methods, daily, rows, returnRows, productKinds);
     }
 
     public async Task<InventoryReport> GetInventoryReportAsync(CancellationToken cancellationToken)
@@ -132,6 +149,40 @@ public sealed class ReportService(MediFlowDbContext dbContext, TimeProvider time
         return new InventoryReport(now, "ETB", medicineGroups.Count(), positive.Length, positive.Sum(item => item.OnHand),
             inventoryCost, retail, retail - inventoryCost, expiry.Where(item => item.IsExpired).Sum(item => item.CostValueMinor),
             lowStock, expiry);
+    }
+
+    public async Task<CurrentStockReport> GetCurrentStockReportAsync(string? productKind, bool includeZeroStock, CancellationToken cancellationToken)
+    {
+        if (productKind is not null && !ProductKinds.Contains(productKind))
+            throw new ArgumentException("Product section must be Medicine or Cosmetic.");
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var today = LocalDate(now);
+        // One SQL snapshot keeps quantities and reservations consistent during checkout.
+        var batches = await (from batch in dbContext.MedicineBatches.AsNoTracking()
+                             join product in dbContext.Medicines on batch.MedicineId equals product.Id
+                             join purchase in dbContext.PurchaseItems on batch.Id equals purchase.BatchId
+                             where productKind == null || product.ProductKind == productKind
+                             orderby product.Name, batch.ExpiryDate, batch.BatchNumber, batch.Id
+                             select new
+                             {
+                                 Batch = batch,
+                                 Product = product,
+                                 purchase.UnitCostMinor,
+                                 OnHand = dbContext.StockMovements.Where(item => item.BatchId == batch.Id).Sum(item => item.QuantityDelta),
+                                 Reserved = (from allocation in dbContext.SaleItemAllocations
+                                             join item in dbContext.SaleItems on allocation.SaleItemId equals item.Id
+                                             join sale in dbContext.Sales on item.SaleId equals sale.Id
+                                             where allocation.BatchId == batch.Id && sale.Status == SaleStatuses.Submitted
+                                             select allocation.Quantity).Sum(),
+                             }).ToListAsync(cancellationToken);
+        var rows = batches.Where(item => includeZeroStock || item.OnHand != 0)
+            .Select(item => new CurrentStockRow(item.Batch.Id, item.Product.Id, item.Product.Name, item.Product.ProductKind,
+                item.Product.Strength, item.Product.SellingUnit, item.Batch.BatchNumber, item.Batch.ExpiryDate,
+                item.OnHand, item.Reserved, item.OnHand - item.Reserved, item.UnitCostMinor, item.Batch.SellingPriceMinor,
+                Cost(item.OnHand, item.UnitCostMinor), Cost(item.OnHand, item.Batch.SellingPriceMinor),
+                item.Batch.ExpiryDate < today, item.Product.IsActive)).ToArray();
+        return new CurrentStockReport(now, "ETB", productKind, includeZeroStock, rows.Select(item => item.ProductId).Distinct().Count(),
+            rows.Length, rows.Sum(item => item.StockValueMinor), rows.Sum(item => item.RetailValueMinor), rows);
     }
 
     private static long Cost(decimal quantity, long unitCostMinor) => checked((long)decimal.Round(quantity * unitCostMinor, 0, MidpointRounding.AwayFromZero));

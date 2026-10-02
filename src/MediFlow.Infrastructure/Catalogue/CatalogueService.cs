@@ -43,7 +43,9 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
             query = query.Where(item =>
                 EF.Functions.ILike(item.Name, $"%{term}%") ||
                 (item.GenericName != null && EF.Functions.ILike(item.GenericName, $"%{term}%")) ||
-                (item.Barcode != null && item.Barcode == term));
+                (item.Barcode != null && item.Barcode == term) ||
+                (item.Brand != null && EF.Functions.ILike(item.Brand, $"%{term}%")) ||
+                (item.Shade != null && EF.Functions.ILike(item.Shade, $"%{term}%")));
         }
 
         return await query
@@ -60,7 +62,7 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
                 item.RequiresPrescription,
                 item.ReorderLevel,
                 item.Barcode,
-                item.IsActive))
+                item.IsActive, item.ProductKind, item.Brand, item.Size, item.Shade))
             .ToListAsync(cancellationToken);
     }
 
@@ -83,7 +85,10 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
         var category = await ActiveCategoryAsync(request.CategoryId, cancellationToken);
         await EnsureBarcodeAvailableAsync(request.Barcode, medicineId, cancellationToken);
         var previousBarcode = medicine.Barcode;
+        if (medicine.ProductKind != request.ProductKind)
+            throw new ArgumentException("Product type cannot be changed. Create a separate catalogue product instead.");
         medicine.SetDetails(request.Name, request.GenericName, request.Strength, request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel, request.Barcode);
+        medicine.SetProductDetails(request.ProductKind, request.Brand, request.Size, request.Shade);
         medicine.ChangeCategory(request.CategoryId);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         AddAudit(actorUserId, "medicine.updated", "Medicine", medicine.Id, utcNow);
@@ -112,11 +117,13 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
 
     private static Medicine NewMedicine(SaveMedicineRequest request, DateTime utcNow) => new(
         Guid.NewGuid(), request.CategoryId, request.Name, request.GenericName, request.Strength,
-        request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel, utcNow, request.Barcode);
+        request.DosageForm, request.SellingUnit, request.RequiresPrescription, request.ReorderLevel, utcNow, request.Barcode,
+        request.ProductKind, request.Brand, request.Size, request.Shade);
 
     private static MedicineSummary ToSummary(Medicine item, string categoryName) => new(
         item.Id, item.CategoryId, categoryName, item.Name, item.GenericName, item.Strength,
-        item.DosageForm, item.SellingUnit, item.RequiresPrescription, item.ReorderLevel, item.Barcode, item.IsActive);
+        item.DosageForm, item.SellingUnit, item.RequiresPrescription, item.ReorderLevel, item.Barcode, item.IsActive,
+        item.ProductKind, item.Brand, item.Size, item.Shade);
 
     private async Task EnsureBarcodeAvailableAsync(string? barcode, Guid? medicineId, CancellationToken cancellationToken)
     {
@@ -133,7 +140,7 @@ public sealed class CatalogueService(MediFlowDbContext dbContext, TimeProvider t
             await dbContext.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_medicines_Barcode" })
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_medicines_Barcode" })
         {
             throw new InvalidOperationException("This barcode is already assigned to another medicine.", exception);
         }

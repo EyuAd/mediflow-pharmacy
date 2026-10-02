@@ -84,6 +84,7 @@ public sealed class AuthorizationBoundaryTests : IClassFixture<WebApplicationFac
 
     [Theory]
     [InlineData("/api/reports/inventory")]
+    [InlineData("/api/reports/stock")]
     [InlineData("/api/audit")]
     [InlineData("/api/backups")]
     [InlineData("/api/backups/schedule")]

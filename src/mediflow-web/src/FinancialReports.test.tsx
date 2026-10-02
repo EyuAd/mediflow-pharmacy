@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinancialReports } from './FinancialReports'
+import { downloadCsv } from './csv'
+vi.mock('./csv', () => ({ downloadCsv: vi.fn() }))
 
 describe('Financial reports', () => {
   beforeEach(() =>
@@ -27,6 +29,20 @@ describe('Financial reports', () => {
             dailyTotals: [],
             sales: [],
             returns: [],
+            productKinds: [
+              {
+                productKind: 'Medicine',
+                grossSalesMinor: 6000,
+                returnsMinor: 0,
+                netRevenueMinor: 6000,
+              },
+              {
+                productKind: 'Cosmetic',
+                grossSalesMinor: 4000,
+                returnsMinor: 1000,
+                netRevenueMinor: 3000,
+              },
+            ],
           }),
         })
         .mockResolvedValueOnce({
@@ -53,10 +69,18 @@ describe('Financial reports', () => {
     render(<FinancialReports />)
 
     expect(await screen.findByText('90.00 ETB')).toBeInTheDocument()
-    expect(screen.getByText('Gross sales')).toBeInTheDocument()
+    expect(screen.getAllByText('Gross sales').length).toBeGreaterThan(0)
     expect(screen.getByText('Estimated gross profit')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print report' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
     expect(screen.getByLabelText('CSV report')).toHaveValue('financial-summary')
+    expect(screen.getByText('Revenue by product section')).toBeInTheDocument()
+    expect(screen.getByText('Cosmetics')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('CSV report'), { target: { value: 'product-sections' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    expect(downloadCsv).toHaveBeenCalledWith(expect.any(String), expect.any(Array), [
+      ['Medicines', '60.00', '0.00', '60.00'],
+      ['Cosmetics', '40.00', '10.00', '30.00'],
+    ])
   })
 })

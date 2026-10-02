@@ -7,6 +7,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'secure-deployment.ps1')
+$InstallPath = Assert-MediFlowDirectory $InstallPath
+$DataPath = Assert-MediFlowDirectory $DataPath
 
 $serviceName = 'MediFlowPharmacyServer'
 $packageApplication = Join-Path $PSScriptRoot 'app'
@@ -44,18 +47,6 @@ function Invoke-PostgreSqlTool {
     }
 }
 
-function Wait-ForMediFlow {
-    param([int]$HealthPort)
-    for ($attempt = 1; $attempt -le 30; $attempt++) {
-        try {
-            $response = Invoke-WebRequest -Uri "http://localhost:$HealthPort/api/health" -UseBasicParsing -TimeoutSec 2
-            if ($response.StatusCode -eq 200) { return $true }
-        }
-        catch { Start-Sleep -Seconds 1 }
-    }
-    return $false
-}
-
 if (-not (Test-Path -LiteralPath $packageExecutable)) { throw 'The update package is incomplete.' }
 if (-not (Test-Path -LiteralPath $installedExecutable) -or -not (Test-Path -LiteralPath $configurationPath)) {
     throw 'A valid MediFlow installation was not found. Run the installer first.'
@@ -64,6 +55,9 @@ if (-not (Get-Service -Name $serviceName -ErrorAction SilentlyContinue)) { throw
 
 $configuration = Get-Content -Raw -LiteralPath $configurationPath | ConvertFrom-Json
 $port = [int](([uri]$configuration.Urls.Replace('0.0.0.0', 'localhost')).Port)
+if (-not $configuration.Urls.StartsWith('https://') -or -not $configuration.PSObject.Properties['Network'] -or -not $configuration.Network.RequireHttps) {
+    throw 'Enable HTTPS before this security update: run Enable-MediFlowHttps.ps1 from this package, then run the updater again.'
+}
 $postgresBin = [string]$configuration.Backup.PostgreSqlBinPath
 $pgDump = Join-Path $postgresBin 'pg_dump.exe'
 $pgRestore = Join-Path $postgresBin 'pg_restore.exe'
@@ -81,6 +75,13 @@ try {
     if ($dumpExitCode -ne 0) { throw 'The pre-update database backup failed. No application files were changed.' }
     $verifyExitCode = Invoke-PostgreSqlTool $pgRestore @('--list', $databaseBackup)
     if ($verifyExitCode -ne 0) { throw 'The pre-update database backup could not be verified. No application files were changed.' }
+    # The recovery tool requires the matching manifest, including for update backups.
+    @{
+        sha256 = (Get-FileHash -LiteralPath $databaseBackup -Algorithm SHA256).Hash.ToLowerInvariant()
+        fileName = (Split-Path -Leaf $databaseBackup)
+        createdAtUtc = (Get-Date).ToUniversalTime().ToString('o')
+        purpose = 'Pre-update safety backup'
+    } | ConvertTo-Json | Set-Content -LiteralPath ([IO.Path]::ChangeExtension($databaseBackup, '.json')) -Encoding UTF8
 }
 finally {
     Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
@@ -115,6 +116,7 @@ try {
     $rollbackVerified = $true
 
     $applicationFilesChanged = $true
+    $null = Assert-MediFlowDirectory $InstallPath
     Get-ChildItem -LiteralPath $InstallPath -Force |
         Where-Object { $_.Name -ne 'appsettings.Local.json' } |
         Remove-Item -Recurse -Force
@@ -131,13 +133,14 @@ try {
     }
 
     Start-Service -Name $serviceName
-    if (-not (Wait-ForMediFlow -HealthPort $port)) { throw 'The updated service did not pass its health check.' }
+    if (-not (Wait-MediFlowHealth "https://localhost:$port")) { throw 'The updated service did not pass its HTTPS health check.' }
 }
 catch {
     $updateError = $_.Exception.Message
     if ($applicationFilesChanged -and $rollbackVerified) {
         Stop-Service -Name $serviceName -ErrorAction SilentlyContinue
         (Get-Service -Name $serviceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+        $null = Assert-MediFlowDirectory $InstallPath
         Get-ChildItem -LiteralPath $InstallPath -Force | Remove-Item -Recurse -Force
         Expand-Archive -LiteralPath $rollbackArchive -DestinationPath $InstallPath -Force
         if (-not (Test-Path -LiteralPath $configurationPath) -and (Test-Path -LiteralPath $configurationBackup)) {

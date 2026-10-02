@@ -34,6 +34,7 @@ public sealed class AuthController(IIdentityService identityService) : Controlle
             new(ClaimTypes.Name, user.Username),
             new(ClaimTypes.GivenName, user.FullName),
             new(ClaimTypes.Role, user.Role),
+            new(MediFlowClaimTypes.SessionVersion, user.SessionVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)),
         };
         claims.AddRange(user.Permissions.Select(permission => new Claim(MediFlowClaimTypes.Permission, permission)));
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));

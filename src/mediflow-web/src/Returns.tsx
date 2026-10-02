@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { returnsApi, type ReturnableSaleSummary, type SaleReturnSummary } from './api'
+import { paymentReference } from './paymentReference'
 
 const refundMethods = [
   ['Cash', 'Cash'],
@@ -65,7 +66,7 @@ export function Returns({ canApprove, canExecute }: { canApprove: boolean; canEx
     setError('')
     setSuccess('')
     try {
-      keys.current[item.id] ??= crypto.randomUUID()
+      keys.current[item.id] ??= paymentReference()
       await returnsApi.execute(item.id, {
         idempotencyKey: keys.current[item.id],
         refundMethod: refundMethodsById[item.id] || 'Cash',

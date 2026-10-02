@@ -42,6 +42,9 @@ public sealed class UserTests
 
         Assert.False(user.IsActive);
         Assert.NotEqual(Guid.Empty, user.Id);
+        Assert.Equal(2, user.SessionVersion);
+        user.Activate();
+        Assert.Equal(2, user.SessionVersion);
     }
 
     [Fact]
@@ -61,6 +64,7 @@ public sealed class UserTests
         Assert.True(user.IsActive);
         Assert.Equal(0, user.FailedLoginAttempts);
         Assert.Null(user.LockedUntilUtc);
+        Assert.Equal(3, user.SessionVersion);
     }
 
     private static User CreateUser() => new(Guid.NewGuid(), "pharmacist", "Test Pharmacist", "hash", Guid.NewGuid(), UtcNow);

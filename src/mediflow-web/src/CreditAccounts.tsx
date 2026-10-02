@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { creditApi, type CreditAccount, type RepaymentSummary } from './api'
 import { downloadCsv } from './csv'
+import { paymentReference } from './paymentReference'
 
 const money = (minor: number) => (minor / 100).toFixed(2)
 const methods = [
@@ -78,7 +79,7 @@ export function CreditAccounts() {
         }
       }
       if (attempt.current?.signature !== signature)
-        attempt.current = { signature, key: crypto.randomUUID() }
+        attempt.current = { signature, key: paymentReference() }
       sessionStorage.setItem(pendingKey, JSON.stringify(attempt.current))
       const result = await creditApi.receive(selected, {
         ...input,
@@ -112,7 +113,7 @@ export function CreditAccounts() {
         <article className="receipt-paper">
           <header>
             <h2>Credit repayment receipt</h2>
-            <p>MediFlow Pharmacy</p>
+            <p>MediFlow</p>
             <strong>{receipt.id}</strong>
             <p>{new Date(receipt.receivedAtUtc).toLocaleString()}</p>
           </header>

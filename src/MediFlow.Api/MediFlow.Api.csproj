@@ -22,4 +22,8 @@
     <ProjectReference Include="..\MediFlow.Infrastructure\MediFlow.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="appsettings.Local.json;appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

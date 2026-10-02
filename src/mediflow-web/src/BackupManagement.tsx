@@ -4,6 +4,16 @@ import { backupsApi, type BackupSummary, type BackupScheduleStatus } from './api
 const formatSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
+function BackupTimestamp({ value }: { value: string }) {
+  const date = new Date(value)
+  return (
+    <time className="backup-timestamp" dateTime={value}>
+      <span>{date.toLocaleDateString()}</span>
+      <span>{date.toLocaleTimeString()}</span>
+    </time>
+  )
+}
+
 export function BackupManagement() {
   const [backups, setBackups] = useState<BackupSummary[]>([])
   const [createReason, setCreateReason] = useState('Manual database backup')
@@ -158,7 +168,15 @@ export function BackupManagement() {
         </p>
       )}
       <div className="table-wrap">
-        <table>
+        <table className="backup-table">
+          <colgroup>
+            <col className="backup-created-column" />
+            <col />
+            <col className="backup-size-column" />
+            <col className="backup-integrity-column" />
+            <col className="backup-checksum-column" />
+            <col className="table-actions" />
+          </colgroup>
           <thead>
             <tr>
               <th>Created</th>
@@ -166,29 +184,35 @@ export function BackupManagement() {
               <th>Size</th>
               <th>Integrity</th>
               <th>Checksum</th>
-              <th>
-                <span className="sr-only">Actions</span>
-              </th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {backups.map((backup) => (
               <tr key={backup.id}>
-                <td>{new Date(backup.createdAtUtc).toLocaleString()}</td>
-                <td>{backup.fileName}</td>
-                <td>{formatSize(backup.sizeBytes)}</td>
+                <td>
+                  <BackupTimestamp value={backup.createdAtUtc} />
+                </td>
+                <td>
+                  <span className="backup-file-name" title={backup.fileName}>
+                    {backup.fileName}
+                  </span>
+                </td>
+                <td className="backup-size">{formatSize(backup.sizeBytes)}</td>
                 <td>
                   <span className={`pill ${backup.integrityVerified ? 'active' : 'warning'}`}>
                     {backup.integrityVerified ? 'Verified' : 'Not yet verified'}
                   </span>
                   {backup.lastVerifiedAtUtc && (
                     <span className="cell-note">
-                      {new Date(backup.lastVerifiedAtUtc).toLocaleString()}
+                      <BackupTimestamp value={backup.lastVerifiedAtUtc} />
                     </span>
                   )}
                 </td>
                 <td>
-                  <code title={backup.sha256}>{backup.sha256.slice(0, 12)}…</code>
+                  <code className="backup-checksum" title={backup.sha256}>
+                    {backup.sha256.slice(0, 12)}…
+                  </code>
                 </td>
                 <td>
                   <div className="row-actions">

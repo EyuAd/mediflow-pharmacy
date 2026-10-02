@@ -1,148 +1,131 @@
-# Windows server deployment
+# MediFlow Windows installation
 
-The next application update includes an additive migration for sale cancellations
-and credit repayments. Use the normal updater with its pre-update backup; do not
-copy just the frontend. Production daily backups are enabled at 20:00 Ethiopia
-time by default. Check the schedule status after installation and follow the
-[client acceptance checklist](client-acceptance-checklist.md).
+MediFlow is the confirmed product name. One Windows computer hosts PostgreSQL
+and MediFlow; pharmacist and cashier use browsers on the private LAN. Two
+computers are sufficient if the server is also one workstation. Normal operation,
+barcode scanning and Excel imports do not require internet.
 
-MediFlow runs entirely on the pharmacy's private local network. One Windows
-computer hosts PostgreSQL, the MediFlow Windows service, and the web interface.
-The pharmacist and cashier computers open the server address in a browser. The
-system does not require internet access during normal use.
+## Prerequisites
 
-The final pharmacy name is not required for installation. The current MediFlow
-name can be replaced later without changing the database or reinstalling
-PostgreSQL.
+- Supported, security-updated 64-bit Windows; prefer Windows 11.
+- PostgreSQL 18 installed locally with automatic startup. Bring its installer
+  separately if the client has no internet: it is not included in this ZIP.
+- Private Windows network, stable server name/IP (router DHCP reservation), UPS.
+- Individual staff accounts, printer driver and USB keyboard-mode scanner.
+- PostgreSQL administrator password recorded in a password manager.
 
-## Server prerequisites
+The package contains the .NET runtime and compiled frontend. The client does not
+need Node.js, the .NET SDK or build tools.
 
-- Windows 10 or Windows 11, 64-bit
-- PostgreSQL 18 installed and running locally
-- A Private Windows network profile
-- A fixed LAN address for the server, preferably configured as a router DHCP
-  reservation
-- A UPS for the server computer and router
+## Fresh client installation
 
-The deployment package is self-contained, so the client server does not need the
-.NET SDK, Node.js, or internet access.
-
-## Build the deployment package
-
-Run this command from the repository in a normal PowerShell window:
+Copy the ZIP and its .sha256 file to the server. Compare
+`Get-FileHash <zip-path> -Algorithm SHA256` with the supplied checksum.
+Extract to `C:\MediFlow-Installer`. Open **64-bit PowerShell as Administrator**.
+Run each line separately:
 
 ```powershell
-.\scripts\publish-windows-server.ps1
+Set-ExecutionPolicy -Scope Process Bypass -Force
+cd 'C:\MediFlow-Installer'
+.\Install-MediFlowServer.ps1 -ServerAddress 'ACTUAL-SERVER-NAME'
 ```
 
-The script builds the React frontend and self-contained .NET server, then creates:
+Replace ACTUAL-SERVER-NAME with the client's Windows computer name or fixed LAN
+IP, not Dell/HP (those are manufacturers). `hostname` displays the computer name.
+ServerAddress is optional; the default is the current Windows computer name.
 
-```text
-artifacts\MediFlow-Windows-Server-win-x64.zip
-artifacts\MediFlow-Windows-Server-win-x64.zip.sha256
-```
+The installer creates **mediflow_production** and **mediflow_production_app**
+by default. It refuses nonempty business databases; it does not copy development
+data or erase records. It prompts securely for:
 
-The checksum file can be retained with the ZIP to verify that a copied installer
-has not been damaged.
+1. A new application database password (save it securely).
+2. The PostgreSQL postgres password when provisioning is needed.
+3. A MediFlow administrator username, full name and password (minimum 12 characters).
 
-Copy that ZIP file to the pharmacy server and extract it to a temporary folder.
+It applies migrations, protects configuration/data permissions, creates a
+non-exportable HTTPS server key, configures automatic Windows service startup
+and recovery, restricts the application firewall to the Private local subnet,
+blocks PostgreSQL LAN access, and verifies trusted HTTPS locally.
 
-## First installation
+Application: `C:\Program Files\MediFlow Server`
 
-Open PowerShell **as Administrator**, change to the extracted folder, and run:
+Protected configuration: `C:\Program Files\MediFlow Server\appsettings.Local.json`
+
+Backups, session keys and workstation setup: `C:\ProgramData\MediFlow`
+
+Never copy appsettings.Local.json to a workstation: it contains credentials.
+
+## Workstation certificate and shortcut
+
+Copy only `C:\ProgramData\MediFlow\ClientSetup` from the server to each
+workstation using trusted media. Independently compare the certificate thumbprint
+with the server's installer output. This certificate contains no private key.
+For the Windows user who will use MediFlow, run the command in SETUP.txt:
 
 ```powershell
-.\Install-MediFlowServer.ps1
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\Install-MediFlowWorkstation.ps1 -ExpectedThumbprint 'EXACT-THUMBPRINT' -ServerUrl 'https://ACTUAL-SERVER-NAME:5080'
 ```
 
-The installer:
+The script validates thumbprint/expiry, trusts that certificate for the current
+Windows user, checks HTTPS and creates a desktop shortcut. Never bypass browser
+certificate warnings. Repeat for other Windows users as needed. Renew the
+certificate before its two-year expiry. A new server name/IP requires a new
+certificate and updated workstation trust.
 
-1. verifies that PostgreSQL 18 is installed;
-2. creates or connects to the `mediflow` database and `mediflow_app` account;
-3. stores the database connection in an administrator-protected local file;
-4. applies pending database migrations;
-5. creates the first application administrator if the database is new;
-6. installs an automatically starting Windows service;
-7. configures Windows to restart the service after unexpected failures;
-8. opens TCP port 5080 for Private networks only; and
-9. starts the service and verifies its health endpoint.
-
-The installer asks for two different kinds of credentials:
-
-- The **PostgreSQL administrator password** is requested only if the database
-  must be created or repaired. It is not saved by MediFlow.
-- The **MediFlow application administrator** is the account used on the login
-  screen. Every employee must later receive an individual account.
-
-If an interrupted update leaves the registered service without its application
-files, restore it from the extracted package without recreating the database:
+## Verify before real opening stock
 
 ```powershell
-.\Install-MediFlowServer.ps1 -Repair
+.\Verify-MediFlowServer.ps1 -ExpectClean
 ```
 
-If administrators already exist, the installer displays their usernames and
-offers to reset one password. The password is replaced with a new Argon2id hash;
-the old password cannot be displayed.
+Checks are read-only. Follow HANDOVER.md and CLIENT-ACCEPTANCE.md for actual LAN,
+scanner, printer, reboot and restore tests. Create individual pharmacist/cashier
+accounts. Practice in a separate test installation, not the production database.
 
-When installation finishes, it prints the server URL. Other pharmacy computers
-use a URL such as `http://192.168.1.20:5080`. Bookmark that address on the
-pharmacist and cashier computers.
+## Updates and older HTTP installations
 
-## Install an application update
+For an old HTTP installation, first enable HTTPS in a maintenance window:
 
-Create a fresh deployment ZIP, copy it to the server, and extract it. Open an
-Administrator PowerShell window in the newly extracted folder and run:
+```powershell
+.\Enable-MediFlowHttps.ps1 -ServerAddress 'ACTUAL-SERVER-NAME'
+```
+
+Deploy the generated ClientSetup certificate on every workstation. Then run:
 
 ```powershell
 .\Update-MediFlowServer.ps1
 ```
 
-Before replacing files, the updater creates and verifies a PostgreSQL backup. It
-then stops the Windows service, archives the previous application files, and
-preserves `appsettings.Local.json`. It
-applies migrations, restarts the service, and verifies the health endpoint. If
-the new service does not start correctly, the previous application files are
-restored automatically. The database safety backup remains in:
+The updater verifies a database safety backup, stops the service before archiving
+locked files, preserves local configuration, applies migrations and checks HTTPS.
+On failure it restores old application files. Database migrations are not
+automatically reversed: keep the safety backup and investigate compatibility
+before restoring manually. Never copy just the frontend.
 
-```text
-C:\ProgramData\MediFlow\UpdateBackups
-```
-
-Application backups created from the Admin screen remain in:
-
-```text
-C:\ProgramData\MediFlow\Backups
-```
-
-## Daily operation and troubleshooting
-
-The service is named `MediFlowPharmacyServer` and starts automatically with
-Windows. Administrators can inspect or restart it from `services.msc`.
-
-Check the local health endpoint from the server:
+For missing application files on an already registered service:
 
 ```powershell
-Invoke-WebRequest http://localhost:5080/api/health -UseBasicParsing
+.\Install-MediFlowServer.ps1 -Repair -ServerAddress 'ACTUAL-SERVER-NAME'
 ```
 
-If the MediFlow administrator login is forgotten, open Administrator PowerShell
-in the extracted deployment folder and run:
+Repair preserves saved database identifiers but regenerates the certificate.
+Redistribute ClientSetup and recheck workstation trust afterwards.
+
+## Operations
+
+MediFlowPharmacyServer starts automatically. Inspect services.msc or run:
 
 ```powershell
-.\Reset-MediFlowAdminPassword.ps1
+Get-Service MediFlowPharmacyServer
+Invoke-WebRequest https://localhost:5080/api/health -UseBasicParsing
 ```
 
-The recovery command lists administrator usernames, securely prompts for a new
-password, unlocks and activates the selected account, and records an audit event.
+Reset-MediFlowAdminPassword.ps1 lists administrator usernames and securely
+replaces a password. Old sessions are revoked on their next request. Production
+daily verified backups run at 20:00 Ethiopia time, with startup catch-up.
+Keep an encrypted secondary copy and monitor disk space. See BACKUP-RECOVERY.md.
 
-If the local health check works but another computer cannot connect, confirm that
-both computers are on the same network, the server network profile is Private,
-and the server's LAN address has not changed.
-
-## Security boundary
-
-The packaged release currently uses HTTP and must be limited to the pharmacy's
-trusted, private LAN. Do not expose port 5080 to the internet or configure router
-port forwarding. HTTPS certificate deployment should be completed before using
-MediFlow on a shared or untrusted network.
+Never expose the server to the internet, forward router ports, share credentials
+or give guest Wi-Fi access to the pharmacy subnet. Certificate trust does not
+replace Windows updates, LAN isolation and physical server protection.

@@ -6,7 +6,7 @@ public sealed record CreateUserRequest(string Username, string FullName, string 
 
 public sealed record UserSummary(Guid Id, string Username, string FullName, string Role, bool IsActive);
 
-public sealed record AuthenticatedUser(Guid Id, string Username, string FullName, string Role, IReadOnlyCollection<string> Permissions);
+public sealed record AuthenticatedUser(Guid Id, string Username, string FullName, string Role, IReadOnlyCollection<string> Permissions, int SessionVersion = 1);
 
 public enum LoginFailure
 {

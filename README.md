@@ -1,5 +1,13 @@
 # MediFlow Pharmacy
 
+Client handover release: `2026.10.01`. The maintained
+[client operations guide](docs/client-operations-guide.md) and its
+[printable PDF](output/pdf/MediFlow-Setup-Backup-and-Update-Guide.pdf) cover setup,
+workstations, daily operations, backups, recovery and updates. Build the deployment
+ZIP with `scripts/publish-windows-server.ps1`; source-code ZIPs are not installers.
+The release ZIP excludes credentials, development settings, debug symbols and
+test data. PostgreSQL 18 is installed separately.
+
 MediFlow Pharmacy is an offline-first pharmacy management system designed for a
 single pharmacy with an administrator, pharmacists, and cashiers.
 

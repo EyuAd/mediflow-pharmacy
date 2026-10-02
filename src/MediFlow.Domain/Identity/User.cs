@@ -31,6 +31,8 @@ public sealed class User
 
     public bool IsActive { get; private set; }
 
+    public int SessionVersion { get; private set; } = 1;
+
     public int FailedLoginAttempts { get; private set; }
 
     public DateTime? LockedUntilUtc { get; private set; }
@@ -58,13 +60,18 @@ public sealed class User
         }
     }
 
-    public void Deactivate() => IsActive = false;
+    public void Deactivate()
+    {
+        IsActive = false;
+        SessionVersion = checked(SessionVersion + 1);
+    }
 
     public void Activate() => IsActive = true;
 
     public void ResetPassword(string passwordHash)
     {
         PasswordHash = passwordHash;
+        SessionVersion = checked(SessionVersion + 1);
         FailedLoginAttempts = 0;
         LockedUntilUtc = null;
     }

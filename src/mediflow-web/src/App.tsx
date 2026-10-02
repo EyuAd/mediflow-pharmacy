@@ -10,11 +10,12 @@ import { ClinicalRecords } from './ClinicalRecords'
 import { Dispensing } from './Dispensing'
 import { CashierQueue } from './CashierQueue'
 import { Returns } from './Returns'
-import { FinancialReports } from './FinancialReports'
+import { Reports } from './Reports'
 import { AuditLog } from './AuditLog'
 import { BackupManagement } from './BackupManagement'
 import { ExpiryNotifications } from './ExpiryNotifications'
 import { CreditAccounts } from './CreditAccounts'
+import { ServerStatus } from './ServerStatus'
 
 type WorkspaceView =
   | 'overview'
@@ -26,6 +27,7 @@ type WorkspaceView =
   | 'audit'
   | 'backups'
   | 'catalogue'
+  | 'cosmetics'
   | 'stock'
   | 'purchases'
   | 'clinical'
@@ -35,6 +37,17 @@ function App() {
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
   const [checkingSession, setCheckingSession] = useState(true)
   const [view, setView] = useState<WorkspaceView>('overview')
+  const [sessionMessage, setSessionMessage] = useState('')
+
+  useEffect(() => {
+    function expired() {
+      setUser(null)
+      setView('overview')
+      setSessionMessage('Your session has expired. Please sign in again.')
+    }
+    window.addEventListener('mediflow-session-expired', expired)
+    return () => window.removeEventListener('mediflow-session-expired', expired)
+  }, [])
 
   useEffect(() => {
     authApi
@@ -45,11 +58,35 @@ function App() {
   }, [])
 
   if (checkingSession) return <main className="loading-screen">Opening MediFlow…</main>
-  if (!user) return <LoginPage onAuthenticated={setUser} />
+  if (!user)
+    return (
+      <>
+        {sessionMessage && (
+          <p className="error" role="alert">
+            {sessionMessage}
+          </p>
+        )}
+        <LoginPage
+          onAuthenticated={(authenticated) => {
+            setView('overview')
+            setSessionMessage('')
+            setUser(authenticated)
+          }}
+        />
+      </>
+    )
 
   async function logout() {
-    await authApi.logout()
-    setUser(null)
+    try {
+      await authApi.logout()
+      setUser(null)
+      setView('overview')
+      setSessionMessage('')
+    } catch {
+      setSessionMessage(
+        'Sign out could not be confirmed. Reconnect to the server and try again before leaving this workstation.',
+      )
+    }
   }
 
   const canManageUsers = user.permissions.includes('users.manage')
@@ -71,7 +108,7 @@ function App() {
     <div className="application-shell">
       <aside>
         <div className="wordmark">
-          <span className="wordmark-icon">M</span>
+          <img className="wordmark-icon" src="/favicon.svg" alt="" aria-hidden="true" />
           <strong>MediFlow</strong>
         </div>
         <nav aria-label="Main navigation">
@@ -156,6 +193,15 @@ function App() {
           )}
           {canViewCatalogue && (
             <button
+              className={view === 'cosmetics' ? 'selected' : ''}
+              onClick={() => setView('cosmetics')}
+              type="button"
+            >
+              Cosmetics
+            </button>
+          )}
+          {canViewCatalogue && (
+            <button
               className={view === 'stock' ? 'selected' : ''}
               onClick={() => setView('stock')}
               type="button"
@@ -205,10 +251,13 @@ function App() {
             <p className="eyebrow">Pharmacy Management System</p>
             <h1>Good day, {user.fullName.split(' ')[0]}</h1>
           </div>
-          <span className="server-status">
-            <i /> Online
-          </span>
+          <ServerStatus />
         </header>
+        {sessionMessage && (
+          <p className="error" role="alert">
+            {sessionMessage}
+          </p>
+        )}
         {view === 'overview' && (
           <>
             <section className="welcome-banner" id="overview">
@@ -222,14 +271,19 @@ function App() {
             {canViewCatalogue && <ExpiryNotifications onReview={() => setView('stock')} />}
           </>
         )}
-        {view === 'catalogue' && canViewCatalogue && <Catalogue canManage={canManageCatalogue} />}
+        {view === 'catalogue' && canViewCatalogue && (
+          <Catalogue key="medicines" canManage={canManageCatalogue} />
+        )}
+        {view === 'cosmetics' && canViewCatalogue && (
+          <Catalogue key="cosmetics" canManage={canManageCatalogue} productKind="Cosmetic" />
+        )}
         {view === 'dispensing' && canPrepareSales && <Dispensing />}
         {view === 'credit' && canReceivePayments && <CreditAccounts />}
         {view === 'queue' && canReceivePayments && <CashierQueue />}
         {view === 'returns' && (canApproveReturns || canExecuteReturns) && (
           <Returns canApprove={canApproveReturns} canExecute={canExecuteReturns} />
         )}
-        {view === 'reports' && canViewFinancialReports && <FinancialReports />}
+        {view === 'reports' && canViewFinancialReports && <Reports />}
         {view === 'audit' && canViewAudit && <AuditLog />}
         {view === 'backups' && canManageBackups && <BackupManagement />}
         {view === 'stock' && canViewCatalogue && <StockView canAdjust={canAdjustStock} />}

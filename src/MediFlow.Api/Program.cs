@@ -5,15 +5,23 @@ using MediFlow.Domain.Identity;
 using MediFlow.Infrastructure;
 using MediFlow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
-builder.Services.AddWindowsService(options => options.ServiceName = "MediFlow Pharmacy Server");
+builder.Services.AddWindowsService(options => options.ServiceName = "MediFlowPharmacyServer");
 
 builder.Services.AddControllers();
+var sessionKeyDirectory = builder.Configuration["Security:DataProtectionDirectory"];
+if (!string.IsNullOrWhiteSpace(sessionKeyDirectory))
+{
+    var protection = builder.Services.AddDataProtection().SetApplicationName("MediFlow")
+        .PersistKeysToFileSystem(new DirectoryInfo(sessionKeyDirectory));
+    if (OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+}
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<MediFlow.Api.Backups.BackupScheduleState>();
@@ -35,25 +43,18 @@ connectionString ??= "Host=localhost;Database=mediflow;Username=mediflow_app";
 var backupDirectory = builder.Configuration["Backup:DirectoryPath"]
     ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MediFlow", "Backups");
 builder.Services.AddMediFlowInfrastructure(connectionString, backupDirectory, builder.Configuration["Backup:PostgreSqlBinPath"]);
+builder.Services.AddScoped<SessionCookieEvents>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.Cookie.Name = "mediflow.session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SecurePolicy = builder.Configuration.GetValue("Network:RequireHttps", builder.Environment.IsProduction())
+            ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
         options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
         options.SlidingExpiration = true;
-        options.Events.OnRedirectToLogin = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        };
-        options.Events.OnRedirectToAccessDenied = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return Task.CompletedTask;
-        };
+        options.EventsType = typeof(SessionCookieEvents);
     });
 builder.Services.AddAuthorization(options =>
 {
@@ -168,6 +169,20 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+if (app.Configuration.GetValue("Network:RequireHttps", app.Environment.IsProduction()))
+{
+    app.UseHsts();
+    app.Use(async (context, next) =>
+    {
+        if (!context.Request.IsHttps)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new { message = "Open MediFlow using its HTTPS address." });
+            return;
+        }
+        await next(context);
+    });
+}
 app.UseDefaultFiles();
 app.UseStaticFiles();
 

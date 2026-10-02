@@ -17,7 +17,8 @@ public sealed class Medicine
         bool requiresPrescription,
         decimal reorderLevel,
         DateTime createdAtUtc,
-        string? barcode = null)
+        string? barcode = null,
+        string productKind = "Medicine", string? brand = null, string? size = null, string? shade = null)
     {
         if (id == Guid.Empty)
         {
@@ -32,6 +33,7 @@ public sealed class Medicine
         Id = id;
         CategoryId = categoryId;
         SetDetails(name, genericName, strength, dosageForm, sellingUnit, requiresPrescription, reorderLevel, barcode);
+        SetProductDetails(productKind, brand, size, shade);
         IsActive = true;
         CreatedAtUtc = createdAtUtc.Kind == DateTimeKind.Utc ? createdAtUtc : createdAtUtc.ToUniversalTime();
     }
@@ -54,6 +56,23 @@ public sealed class Medicine
 
     public bool RequiresPrescription { get; private set; }
 
+    public string ProductKind { get; private set; } = "Medicine";
+    public string? Brand { get; private set; }
+    public string? Size { get; private set; }
+    public string? Shade { get; private set; }
+
+    public void SetProductDetails(string productKind, string? brand, string? size, string? shade)
+    {
+        if (productKind is not ("Medicine" or "Cosmetic"))
+            throw new ArgumentException("Choose Medicine or Cosmetic as the product type.");
+        if (productKind == "Cosmetic" && RequiresPrescription)
+            throw new ArgumentException("Cosmetics cannot require a prescription.");
+        ProductKind = productKind;
+        Brand = Optional(brand, 160, "Brand");
+        Size = Optional(size, 80, "Size");
+        Shade = Optional(shade, 80, "Shade");
+    }
+
     public decimal ReorderLevel { get; private set; }
 
     public string? Barcode { get; private set; }
@@ -72,6 +91,8 @@ public sealed class Medicine
         decimal reorderLevel,
         string? barcode = null)
     {
+        if (ProductKind == "Cosmetic" && requiresPrescription)
+            throw new ArgumentException("Cosmetics cannot require a prescription.");
         Name = Required(name, 2, 160, "Medicine name");
         GenericName = Optional(genericName, 160, "Generic name");
         Strength = Optional(strength, 80, "Strength");

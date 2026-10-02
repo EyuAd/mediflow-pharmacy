@@ -16,5 +16,6 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in to continue' })).toBeInTheDocument()
     expect(screen.getByLabelText('Username')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.getAllByText('Pharmacy Management System')).toHaveLength(1)
   })
 })

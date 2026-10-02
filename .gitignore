@@ -17,5 +17,6 @@ appsettings.Local.json
 *.dump
 /backups/
 /artifacts/
+/tmp/
 .DS_Store
 Thumbs.db

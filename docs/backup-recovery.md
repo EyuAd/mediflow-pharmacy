@@ -65,16 +65,19 @@ the [acceptance checklist](client-acceptance-checklist.md).
 6. Open PowerShell as the authorized server operator and run:
 
 ```powershell
-.\scripts\restore-backup.ps1 `
+.\Restore-MediFlowBackup.ps1 `
   -BackupPath "C:\path\mediflow_....dump" `
-  -Database "mediflow" `
-  -Username "mediflow_app"
+  -Database "mediflow_production" `
+  -Username "mediflow_production_app"
 ```
 
 7. Confirm the exact database name and enter the PostgreSQL password only at the
    secure prompt. The script rechecks the checksum and backup format, then creates
-   a pre-restore safety backup before changing the database.
-8. Start MediFlow. Apply migration compatibility and integrity/reconciliation
+   a pre-restore safety backup before changing the database. It refuses a running
+   service or a target differing from the installed configuration. Restore uses
+   one transaction: failures roll back database changes. Cookie keys are retired
+   so an older backup cannot revive old sessions. Do not reuse retired keys.
+8. Apply migration compatibility and integrity/reconciliation
    checks before reopening workstations.
 9. Verify login, catalogue count, stock ledger reconciliation, last receipt, and
    financial control totals.
@@ -82,6 +85,12 @@ the [acceptance checklist](client-acceptance-checklist.md).
 
 Never run the restore script while the API is running. A restore replaces the
 database contents and intentionally cannot be triggered from a browser session.
+Use Administrator PowerShell and run `Stop-Service MediFlowPharmacyServer` first.
+After a successful restore, run the installed `MediFlow.Api.exe --migrate` from
+its installation folder, then `Start-Service MediFlowPharmacyServer`. Log in again
+and verify trusted HTTPS. On failure keep the service stopped and investigate;
+use the safety backup if needed. A different server needs a new HTTPS certificate
+and workstation trust. Cookie keys are not included in database backups.
 
 ## Required testing
 

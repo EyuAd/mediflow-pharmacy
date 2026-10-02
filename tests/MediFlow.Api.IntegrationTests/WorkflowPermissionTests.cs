@@ -22,6 +22,11 @@ public sealed class WorkflowPermissionTests
     [InlineData(RoleNames.Pharmacist, "/api/credit/repayments", false)]
     [InlineData(RoleNames.Pharmacist, "/api/credit/11111111-1111-1111-1111-111111111111/repayments", true)]
     [InlineData(RoleNames.Cashier, "/api/backups/schedule", false)]
+    [InlineData(RoleNames.Cashier, "/api/sales/drafts", true)]
+    [InlineData(RoleNames.Cashier, "/api/sales/11111111-1111-1111-1111-111111111111/submit", true)]
+    [InlineData(RoleNames.Cashier, "/api/catalogue/medicines", true)]
+    [InlineData(RoleNames.Cashier, "/api/reports/stock", false)]
+    [InlineData(RoleNames.Pharmacist, "/api/reports/stock", false)]
     public async Task AuthenticatedRolesCannotUseForbiddenWorkflows(string role, string path, bool post)
     {
         await using var factory = new PermissionFactory(role);

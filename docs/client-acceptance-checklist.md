@@ -18,7 +18,8 @@ only for this temporary test instance, never the pharmacy server.
 
 ## Checks requiring client hardware and staff
 
-1. Connect the three roles on separate workstations. Disconnect internet while
+1. Connect the three roles using the actual two or three computers, trusted HTTPS
+   and individual accounts. Disconnect internet while
    leaving the LAN running. Verify login and each authorized workflow.
 2. Receive 10 units and reserve all 10 in a sale. A competing sale must fail.
    Cancel the first sale with a reason. Its stock must become available and the
@@ -35,7 +36,8 @@ only for this temporary test instance, never the pharmacy server.
    currently uses one refund method. Returns needing both a debt reduction and a
    money refund need review; split-method refunds are not supported.
 6. Reconcile stock, revenue, collections, outstanding credit and profit against
-   written control totals. Open report and credit CSV exports.
+   written control totals. Open report and credit CSV exports. Print current stock
+   for medicines/cosmetics; verify reservations, valuation and zero-stock inclusion.
 7. Check expiry alerts at expired, 0/30/31/60/61/90/91 days. Zero-stock batches must
    not appear in dashboard alerts.
 8. Print sale and repayment receipts on the actual printer/paper width. Check
@@ -46,6 +48,9 @@ only for this temporary test instance, never the pharmacy server.
 10. Create/verify a backup, copy it to secondary storage, and restore to a clean test
     server. Verify logins, balances, repayments, receipts, stock and reports.
     Checksum verification alone is not a restore drill.
+11. Deactivate a signed-in employee or reset their password. The next request must
+    return to sign-in; reactivation must not revive the old cookie. Repeat after
+    restoring an older backup with the packaged script (which retires cookie keys).
 
 ## Handover
 

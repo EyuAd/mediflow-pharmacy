@@ -2,19 +2,23 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   catalogueApi,
   clinicalApi,
+  inventoryApi,
   salesApi,
+  type BatchStockSummary,
   type MedicineSummary,
   type PatientSummary,
   type PrescriptionSummary,
   type SaleSummary,
 } from './api'
 import { findMedicineByBarcode } from './barcode'
+import { DispensingSearch } from './DispensingSearch'
 
 type SaleLine = { medicineId: string; quantity: string }
 const emptyLine = (): SaleLine => ({ medicineId: '', quantity: '1' })
 
 export function Dispensing() {
   const [medicines, setMedicines] = useState<MedicineSummary[]>([])
+  const [batches, setBatches] = useState<BatchStockSummary[]>([])
   const [patients, setPatients] = useState<PatientSummary[]>([])
   const [prescriptions, setPrescriptions] = useState<PrescriptionSummary[]>([])
   const [drafts, setDrafts] = useState<SaleSummary[]>([])
@@ -32,13 +36,16 @@ export function Dispensing() {
 
   const load = useCallback(async () => {
     try {
-      const [medicineItems, patientItems, prescriptionItems, draftItems] = await Promise.all([
-        catalogueApi.listMedicines(),
-        clinicalApi.listPatients(),
-        clinicalApi.listPrescriptions(),
-        salesApi.listDrafts(),
-      ])
+      const [medicineItems, patientItems, prescriptionItems, draftItems, batchItems] =
+        await Promise.all([
+          catalogueApi.listMedicines(),
+          clinicalApi.listPatients(),
+          clinicalApi.listPrescriptions(),
+          salesApi.listDrafts(),
+          inventoryApi.listBatchStock(),
+        ])
       setMedicines(medicineItems)
+      setBatches(batchItems)
       setPatients(patientItems)
       setPrescriptions(prescriptionItems)
       setDrafts(draftItems)
@@ -90,13 +97,19 @@ export function Dispensing() {
     const matched = findMedicineByBarcode(medicines, barcode)
     if (!matched) {
       setError(
-        `Barcode “${barcode.trim()}” is not assigned to an active medicine. Ask an administrator to add it in the catalogue.`,
+        `Barcode “${barcode.trim()}” is not assigned to an active product. Ask an administrator to add it in the catalogue.`,
       )
       return
     }
 
+    addMedicine(matched)
+    setBarcode('')
+  }
+
+  function addMedicine(medicine: MedicineSummary) {
+    setError('')
     setLines((current) => {
-      const existingIndex = current.findIndex((line) => line.medicineId === matched.id)
+      const existingIndex = current.findIndex((line) => line.medicineId === medicine.id)
       if (existingIndex >= 0) {
         return current.map((line, index) =>
           index === existingIndex
@@ -107,12 +120,11 @@ export function Dispensing() {
       const emptyIndex = current.findIndex((line) => !line.medicineId)
       if (emptyIndex >= 0)
         return current.map((line, index) =>
-          index === emptyIndex ? { medicineId: matched.id, quantity: '1' } : line,
+          index === emptyIndex ? { medicineId: medicine.id, quantity: '1' } : line,
         )
-      return [...current, { medicineId: matched.id, quantity: '1' }]
+      return [...current, { medicineId: medicine.id, quantity: '1' }]
     })
-    setBarcode('')
-    setSuccess(`${matched.name} added to the sale.`)
+    setSuccess(`${medicine.name} added to the sale.`)
   }
 
   async function prepareAndSubmit(event: FormEvent) {
@@ -220,13 +232,13 @@ export function Dispensing() {
       )}
       <form className="scanner-panel" onSubmit={scanMedicine}>
         <div>
-          <strong>Scan medicine barcode</strong>
+          <strong>Scan product barcode</strong>
           <span>
-            Keep this field selected, then scan. Scanning the same medicine increases its quantity.
+            Keep this field selected, then scan. Scanning the same product increases its quantity.
           </span>
         </div>
         <label>
-          <span className="sr-only">Medicine barcode</span>
+          <span className="sr-only">Product barcode</span>
           <input
             autoFocus
             autoComplete="off"
@@ -237,9 +249,15 @@ export function Dispensing() {
           />
         </label>
         <button className="secondary-button" type="submit" disabled={!barcode.trim()}>
-          Add scanned medicine
+          Add scanned product
         </button>
       </form>
+      <DispensingSearch
+        medicines={medicines}
+        batches={batches}
+        onAdd={addMedicine}
+        disabled={saving}
+      />
       <form className="sale-form" onSubmit={(event) => void prepareAndSubmit(event)}>
         <div className="sale-meta">
           <label>
@@ -274,20 +292,21 @@ export function Dispensing() {
             type="button"
             onClick={() => setLines((current) => [...current, emptyLine()])}
           >
-            Add medicine
+            Add product
           </button>
         </div>
         {lines.map((line, index) => (
           <div className="sale-line" key={index}>
             <span className="line-number">{index + 1}</span>
             <label>
-              Medicine
+              Product
               <select
                 required
                 value={line.medicineId}
+                aria-label="Product"
                 onChange={(event) => updateLine(index, { medicineId: event.target.value })}
               >
-                <option value="">Select a medicine</option>
+                <option value="">Select a medicine or cosmetic</option>
                 {medicines.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name} {item.strength}

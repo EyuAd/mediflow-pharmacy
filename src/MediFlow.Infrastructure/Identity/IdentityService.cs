@@ -55,6 +55,14 @@ public sealed class IdentityService(MediFlowDbContext dbContext, IPasswordHasher
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<AuthenticatedUser?> ValidateSessionAsync(Guid userId, int sessionVersion, CancellationToken cancellationToken)
+    {
+        var user = await dbContext.Users.AsNoTracking()
+            .Include(item => item.Role).ThenInclude(role => role.RolePermissions).ThenInclude(item => item.Permission)
+            .SingleOrDefaultAsync(item => item.Id == userId && item.IsActive && item.SessionVersion == sessionVersion, cancellationToken);
+        return user is null ? null : ToAuthenticatedUser(user);
+    }
+
     public async Task<UserSummary> CreateUserAsync(CreateUserRequest request, Guid actorUserId, CancellationToken cancellationToken)
     {
         ValidateNewUser(request);
@@ -123,6 +131,6 @@ public sealed class IdentityService(MediFlowDbContext dbContext, IPasswordHasher
         user.Username,
         user.FullName,
         user.Role.Name,
-        user.Role.RolePermissions.Select(item => item.Permission.Code).Order().ToArray());
+        user.Role.RolePermissions.Select(item => item.Permission.Code).Order().ToArray(), user.SessionVersion);
 }
 

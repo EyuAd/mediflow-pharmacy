@@ -16,7 +16,8 @@ public sealed record MedicineSummary(
     bool RequiresPrescription,
     decimal ReorderLevel,
     string? Barcode,
-    bool IsActive);
+    bool IsActive,
+    string ProductKind = "Medicine", string? Brand = null, string? Size = null, string? Shade = null);
 
 public sealed record SaveMedicineRequest(
     Guid CategoryId,
@@ -27,4 +28,5 @@ public sealed record SaveMedicineRequest(
     string SellingUnit,
     bool RequiresPrescription,
     decimal ReorderLevel,
-    string? Barcode = null);
+    string? Barcode = null,
+    string ProductKind = "Medicine", string? Brand = null, string? Size = null, string? Shade = null);

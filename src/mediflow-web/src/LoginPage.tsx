@@ -29,11 +29,8 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
     <main className="login-layout">
       <section className="brand-panel">
         <p className="eyebrow">Pharmacy Management System</p>
-        <h1>MediFlow Pharmacy</h1>
+        <h1>MediFlow</h1>
         <p>Dispensing, payments, inventory, and reporting on your private pharmacy network.</p>
-        <div className="network-badge">
-          <span /> Pharmacy Management System
-        </div>
       </section>
       <section className="login-panel" aria-labelledby="sign-in-title">
         <form className="login-card" onSubmit={submit}>

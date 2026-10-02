@@ -282,6 +282,10 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         medicines.Property(item => item.DosageForm).HasMaxLength(80).IsRequired();
         medicines.Property(item => item.SellingUnit).HasMaxLength(40).IsRequired();
         medicines.Property(item => item.Barcode).HasMaxLength(128);
+        medicines.Property(item => item.ProductKind).HasMaxLength(16).HasDefaultValue("Medicine");
+        medicines.Property(item => item.Brand).HasMaxLength(160);
+        medicines.Property(item => item.Size).HasMaxLength(80);
+        medicines.Property(item => item.Shade).HasMaxLength(80);
         medicines.Property(item => item.ReorderLevel).HasPrecision(18, 3);
         medicines.HasOne(item => item.Category).WithMany().HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.Restrict);
         medicines.HasIndex(item => item.Name);
@@ -298,6 +302,7 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
         users.HasIndex(user => user.Username).IsUnique();
         users.Property(user => user.FullName).HasMaxLength(160).IsRequired();
         users.Property(user => user.PasswordHash).HasMaxLength(512).IsRequired();
+        users.Property(user => user.SessionVersion).HasDefaultValue(1);
         users.HasOne(user => user.Role).WithMany().HasForeignKey(user => user.RoleId).OnDelete(DeleteBehavior.Restrict);
     }
 

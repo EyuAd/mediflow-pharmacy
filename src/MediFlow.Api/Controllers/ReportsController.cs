@@ -23,4 +23,12 @@ public sealed class ReportsController(IReportService reportService, TimeProvider
     [Authorize(Policy = PermissionCodes.ReportsFinancialView)]
     public async Task<ActionResult<InventoryReport>> Inventory(CancellationToken cancellationToken) =>
         Ok(await reportService.GetInventoryReportAsync(cancellationToken));
+
+    [HttpGet("stock")]
+    [Authorize(Policy = PermissionCodes.ReportsFinancialView)]
+    public async Task<ActionResult<CurrentStockReport>> Stock([FromQuery] string? productKind, [FromQuery] bool includeZeroStock, CancellationToken cancellationToken)
+    {
+        try { return Ok(await reportService.GetCurrentStockReportAsync(productKind, includeZeroStock, cancellationToken)); }
+        catch (ArgumentException exception) { return BadRequest(new { message = exception.Message }); }
+    }
 }

@@ -7,15 +7,9 @@ import {
   type SupplierSummary,
 } from './api'
 import { findMedicineByBarcode } from './barcode'
+import { ExcelInvoiceImport } from './ExcelInvoiceImport'
+import { moneyMinor, type PurchaseLine } from './invoiceImport'
 
-type PurchaseLine = {
-  medicineId: string
-  batchNumber: string
-  expiryDate: string
-  quantity: string
-  unitCost: string
-  sellingPrice: string
-}
 const emptyLine = (): PurchaseLine => ({
   medicineId: '',
   batchNumber: '',
@@ -36,6 +30,7 @@ export function Purchasing() {
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [lines, setLines] = useState<PurchaseLine[]>([emptyLine()])
   const [barcode, setBarcode] = useState('')
+  const [hasImportedRows, setHasImportedRows] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -121,20 +116,30 @@ export function Purchasing() {
     setError('')
     setSuccess('')
     try {
-      await inventoryApi.receivePurchase({
-        supplierId,
-        invoiceNumber: invoiceNumber || null,
-        items: lines.map((line) => ({
+      if (hasImportedRows && !invoiceNumber.trim())
+        throw new Error('Enter the supplier invoice reference before receiving imported rows.')
+      const items = lines.map((line) => {
+        const unitCostMinor = moneyMinor(line.unitCost)
+        const sellingPriceMinor = moneyMinor(line.sellingPrice)
+        if (unitCostMinor === null || sellingPriceMinor === null)
+          throw new Error('Enter valid prices with at most two decimal places.')
+        return {
           medicineId: line.medicineId,
           batchNumber: line.batchNumber,
           expiryDate: line.expiryDate,
           quantity: Number(line.quantity),
-          unitCostMinor: Math.round(Number(line.unitCost) * 100),
-          sellingPriceMinor: Math.round(Number(line.sellingPrice) * 100),
-        })),
+          unitCostMinor,
+          sellingPriceMinor,
+        }
+      })
+      await inventoryApi.receivePurchase({
+        supplierId,
+        invoiceNumber: invoiceNumber || null,
+        items,
       })
       setInvoiceNumber('')
       setLines([emptyLine()])
+      setHasImportedRows(false)
       setSuccess('Purchase received and stock updated.')
       await load()
     } catch (reason) {
@@ -212,6 +217,54 @@ export function Purchasing() {
           Add scanned medicine
         </button>
       </form>
+      <ExcelInvoiceImport
+        medicines={medicines}
+        disabled={saving}
+        onApply={(imported) => {
+          const existing = lines.filter(
+            (line) =>
+              line.medicineId ||
+              line.batchNumber ||
+              line.expiryDate ||
+              line.unitCost ||
+              line.sellingPrice ||
+              line.quantity !== '1',
+          )
+          if (existing.length + imported.length > 100)
+            throw new Error(
+              'A purchase supports at most 100 items including existing manual lines.',
+            )
+          const keys = new Set(
+            lines
+              .filter((line) => line.medicineId && line.batchNumber.trim())
+              .map((line) => `${line.medicineId}|${line.batchNumber.trim().toLowerCase()}`),
+          )
+          for (const line of imported) {
+            const key = `${line.medicineId}|${line.batchNumber.trim().toLowerCase()}`
+            if (keys.has(key))
+              throw new Error(
+                'The same medicine and batch already appears in this purchase. Remove duplicate rows or combine their quantities before adding them.',
+              )
+            keys.add(key)
+          }
+          setLines((current) => [
+            ...current.filter(
+              (line) =>
+                line.medicineId ||
+                line.batchNumber ||
+                line.expiryDate ||
+                line.unitCost ||
+                line.sellingPrice ||
+                line.quantity !== '1',
+            ),
+            ...imported,
+          ])
+          setHasImportedRows(true)
+          setSuccess(
+            `${imported.length} reviewed ${imported.length === 1 ? 'row' : 'rows'} added to the purchase. Verify the supplier and invoice reference, then receive stock.`,
+          )
+        }}
+      />
       <form className="purchase-form" onSubmit={(event) => void receivePurchase(event)}>
         <div className="purchase-header">
           <div>
@@ -245,8 +298,11 @@ export function Purchasing() {
             </select>
           </label>
           <label>
-            Invoice number (optional)
+            {hasImportedRows
+              ? 'Invoice reference (required for Excel imports)'
+              : 'Invoice number (optional)'}
             <input
+              required={hasImportedRows}
               value={invoiceNumber}
               onChange={(event) => setInvoiceNumber(event.target.value)}
             />
