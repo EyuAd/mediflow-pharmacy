@@ -9,6 +9,10 @@ must not be represented as an approved fiscal/tax integration.
 
 - Medicines and cosmetics share stock, batches, pharmacist preparation, cashier
   payment, returns and reports. Cashiers cannot bypass the pharmacist queue.
+- One PC can run the database, application and browser. Pharmacists can receive
+  payments, print receipts, collect credit and execute approved refunds with the
+  same account used for dispensing. Return approval and other administrator
+  functions stay restricted; a separate Cashier role remains optional.
 - Admin current-stock report: medicine/cosmetic/all filters, product/batch search,
   on-hand/reserved/available quantities, expiry, prices, cost and retail values,
   zero-stock option, CSV and landscape print/Save as PDF.

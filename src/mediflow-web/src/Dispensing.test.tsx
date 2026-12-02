@@ -78,6 +78,63 @@ describe('Dispensing barcode scanner', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('not assigned to an active product')
   })
 
+  it('offers payment only after the sale has been submitted successfully', async () => {
+    const onOpenPayments = vi.fn()
+    const fetchMock = vi.mocked(fetch)
+    const defaultFetch = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ id: 'sale-1', totalMinor: 500, currency: 'ETB' }),
+        } as Response)
+      }
+      return defaultFetch(input, init)
+    })
+    render(<Dispensing onOpenPayments={onOpenPayments} />)
+    await screen.findByRole('option', { name: 'Paracetamol 500 mg' })
+    expect(screen.queryByRole('button', { name: 'Continue to payment' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Product'), { target: { value: medicine.id } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Prepare for payment' }).closest('form')!)
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Sale ready for payment')
+    expect(onOpenPayments).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/sales/sale-1/submit',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }))
+    expect(onOpenPayments).toHaveBeenCalledOnce()
+  })
+
+  it('does not offer payment when stock reservation fails', async () => {
+    const onOpenPayments = vi.fn()
+    const fetchMock = vi.mocked(fetch)
+    const defaultFetch = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return Promise.resolve({
+          ok: !String(input).endsWith('/submit'),
+          status: String(input).endsWith('/submit') ? 409 : 200,
+          json: async () =>
+            String(input).endsWith('/submit')
+              ? { detail: 'Insufficient stock.' }
+              : { id: 'sale-1' },
+        } as Response)
+      }
+      return defaultFetch(input, init)
+    })
+    render(<Dispensing onOpenPayments={onOpenPayments} />)
+    await screen.findByRole('option', { name: 'Paracetamol 500 mg' })
+    fireEvent.change(screen.getByLabelText('Product'), { target: { value: medicine.id } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Prepare for payment' }).closest('form')!)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient stock.')
+    expect(screen.queryByRole('button', { name: 'Continue to payment' })).not.toBeInTheDocument()
+    expect(onOpenPayments).not.toHaveBeenCalled()
+  })
+
   it('finds a medicine by partial name and batch number, then adds to the same sale line', async () => {
     render(<Dispensing />)
     const search = screen.getByLabelText('Search by product name or batch number')

@@ -18,14 +18,17 @@ only for this temporary test instance, never the pharmacy server.
 
 ## Checks requiring client hardware and staff
 
-1. Connect the three roles using the actual two or three computers, trusted HTTPS
-   and individual accounts. Disconnect internet while
-   leaving the LAN running. Verify login and each authorized workflow.
+1. On the client's one PC, sign in as a pharmacist, prepare/submit a sale,
+   open Cashier queue, receive payment and print with the same login. Verify credit
+   repayments and executing an administrator-approved refund. Confirm admin-only
+   functions stay restricted. Test the optional separate Cashier role if used.
+   Disconnect internet; retain LAN only if extra workstations are connected.
 2. Receive 10 units and reserve all 10 in a sale. A competing sale must fail.
    Cancel the first sale with a reason. Its stock must become available and the
    cashier queue must update. Cashiers and other pharmacists cannot cancel it;
    its preparing pharmacist and administrator can. Completed sales cannot cancel.
-3. Attempt payment for the same sale from two cashiers. Confirm exactly one
+3. Attempt payment for the same sale from two sessions (separate browser profiles
+   on one PC are sufficient). Confirm exactly one
    payment, numbered receipt and stock deduction. Refresh during submission and
    verify there are no duplicated payments.
 4. Sell on credit to an identified customer. Receive a partial repayment and then
@@ -43,7 +46,7 @@ only for this temporary test instance, never the pharmacy server.
 8. Print sale and repayment receipts on the actual printer/paper width. Check
    wrapping, margins, clipping, totals and legibility.
 9. Restart the Windows server while idle. Its service must start automatically and
-   workstations reconnect. Check daily-backup catch-up after downtime. A restart
+   the local browser and any extra workstations reconnect. Check daily-backup catch-up after downtime. A restart
    test does not prove abrupt power-loss recovery; use the agreed UPS.
 10. Create/verify a backup, copy it to secondary storage, and restore to a clean test
     server. Verify logins, balances, repayments, receipts, stock and reports.
@@ -58,7 +61,8 @@ only for this temporary test instance, never the pharmacy server.
 - Record backup destination, storage monitoring responsibility, retention,
   secondary-copy practice, account recovery and staff training.
 - Automatic backups retain all files. Monitor disk space and archive copies safely.
-- Obtain admin, pharmacist and cashier sign-off. Tax and other deferred scope remain
+- Obtain owner/administrator and pharmacist sign-off, plus the cashier if that role
+  is used. Tax and other deferred scope remain
   deferred. Resolve failed checks before live use.
 
 Automated concurrency tests use separate connections on this development machine;

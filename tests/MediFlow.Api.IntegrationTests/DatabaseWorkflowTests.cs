@@ -1,6 +1,10 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
 using MediFlow.Application.Backups;
 using MediFlow.Application.Catalogue;
+using MediFlow.Application.Identity;
+using MediFlow.Application.Returns;
 using MediFlow.Application.Sales;
 using MediFlow.Domain.Catalogue;
 using MediFlow.Domain.Clinical;
@@ -14,9 +18,15 @@ using MediFlow.Infrastructure.Persistence;
 using MediFlow.Infrastructure.Reports;
 using MediFlow.Infrastructure.Returns;
 using MediFlow.Infrastructure.Sales;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace MediFlow.Api.IntegrationTests;
@@ -101,6 +111,124 @@ public sealed class DatabaseWorkflowTests : IAsyncLifetime
         var session = new IdentityService(verify, new Argon2PasswordHasher(), TimeProvider.System);
         Assert.Null(await session.ValidateSessionAsync(_pharmacist, 2, Ct));
         Assert.NotNull(await session.ValidateSessionAsync(_pharmacist, 3, Ct));
+    }
+
+    [PostgreSqlFact]
+    public async Task PharmacistCashierUpgradePreservesExistingAccountsAndCanBeReversed()
+    {
+        await using var db = Db();
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20260930212121_SessionRevocation";
+        // Exercise both directions only in this test's disposable database.
+        await migrator.MigrateAsync(previous);
+        var identity = new IdentityService(db, new Argon2PasswordHasher(), TimeProvider.System);
+        var before = Assert.IsType<AuthenticatedUser>(await identity.ValidateSessionAsync(_pharmacist, 1, Ct));
+        var cashier = Assert.IsType<AuthenticatedUser>(await identity.ValidateSessionAsync(_cashier, 1, Ct));
+        var administrator = Assert.IsType<AuthenticatedUser>(await identity.ValidateSessionAsync(_admin, 1, Ct));
+        Assert.DoesNotContain(PermissionCodes.PaymentsReceive, before.Permissions);
+        Assert.DoesNotContain(PermissionCodes.ReturnsExecute, before.Permissions);
+        var stockBefore = await db.StockMovements.SumAsync(item => item.QuantityDelta);
+
+        await migrator.MigrateAsync();
+        var after = Assert.IsType<AuthenticatedUser>(await identity.ValidateSessionAsync(_pharmacist, 1, Ct));
+        Assert.Equal(before.Id, after.Id);
+        Assert.Equal(before.Role, after.Role);
+        Assert.Equal(RoleNames.Pharmacist, after.Role);
+        Assert.Equal(before.SessionVersion, after.SessionVersion);
+        Assert.Equal(before.Permissions.Append(PermissionCodes.PaymentsReceive).Append(PermissionCodes.ReturnsExecute).Order(), after.Permissions.Order());
+        Assert.Equal(cashier.Permissions, (await identity.ValidateSessionAsync(_cashier, 1, Ct))!.Permissions);
+        Assert.Equal(administrator.Permissions, (await identity.ValidateSessionAsync(_admin, 1, Ct))!.Permissions);
+        Assert.Equal(stockBefore, await db.StockMovements.SumAsync(item => item.QuantityDelta));
+
+        await migrator.MigrateAsync(previous);
+        Assert.Equal(before.Permissions, (await identity.ValidateSessionAsync(_pharmacist, 1, Ct))!.Permissions);
+        Assert.Equal(cashier.Permissions, (await identity.ValidateSessionAsync(_cashier, 1, Ct))!.Permissions);
+        Assert.Equal(administrator.Permissions, (await identity.ValidateSessionAsync(_admin, 1, Ct))!.Permissions);
+        await migrator.MigrateAsync();
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.Equal(3, await db.Users.CountAsync());
+    }
+
+    [PostgreSqlFact]
+    public async Task OnePharmacistSessionCanDispenseTakePaymentRepayCreditAndExecuteApprovedRefund()
+    {
+        var password = Guid.NewGuid().ToString("N");
+        await using (var db = Db())
+        {
+            var hasher = new Argon2PasswordHasher();
+            (await db.Users.FindAsync(_pharmacist))!.ResetPassword(hasher.Hash(password));
+            (await db.Users.FindAsync(_admin))!.ResetPassword(hasher.Hash(password));
+            await db.SaveChangesAsync();
+        }
+        await using var factory = new SinglePcFactory(_connection);
+        using var pharmacist = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        using var administrator = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        await Post<AuthenticatedUser>(pharmacist, "/api/auth/login", new LoginRequest("testpharmacist", password));
+        await Post<AuthenticatedUser>(administrator, "/api/auth/login", new LoginRequest("testadmin", password));
+        var signedIn = Assert.IsType<AuthenticatedUser>(await pharmacist.GetFromJsonAsync<AuthenticatedUser>("/api/auth/me", Ct));
+        Assert.Equal(RoleNames.Pharmacist, signedIn.Role);
+        Assert.Contains(PermissionCodes.PaymentsReceive, signedIn.Permissions);
+        Assert.Contains(PermissionCodes.ReturnsExecute, signedIn.Permissions);
+        Assert.DoesNotContain(PermissionCodes.ReturnsApprove, signedIn.Permissions);
+        Assert.DoesNotContain(PermissionCodes.UsersManage, signedIn.Permissions);
+        Assert.DoesNotContain(PermissionCodes.ReportsFinancialView, signedIn.Permissions);
+
+        var sale = await Post<SaleSummary>(pharmacist, "/api/sales/drafts", new CreateDraftSaleRequest(null, null, [new(_medicine, 2)]));
+        var payment = new CompleteSaleRequest(Guid.NewGuid(), [new("Cash", 2000, null)]);
+        using (var tooEarly = await pharmacist.PostAsJsonAsync($"/api/sales/{sale.Id}/complete-payment", payment, Ct))
+            Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+        await Post<SaleSummary>(pharmacist, $"/api/sales/{sale.Id}/submit", new SubmitSaleRequest([]));
+        var queue = (await pharmacist.GetFromJsonAsync<SaleSummary[]>("/api/sales/queue", Ct))!;
+        Assert.Equal(sale.Id, Assert.Single(queue).Id);
+        var receipt = await Post<ReceiptDetails>(pharmacist, $"/api/sales/{sale.Id}/complete-payment", payment);
+        var retriedReceipt = await Post<ReceiptDetails>(pharmacist, $"/api/sales/{sale.Id}/complete-payment", payment);
+        var printableReceipt = Assert.IsType<ReceiptDetails>(await pharmacist.GetFromJsonAsync<ReceiptDetails>($"/api/sales/{sale.Id}/receipt", Ct));
+        Assert.Equal(receipt.ReceiptNumber, retriedReceipt.ReceiptNumber);
+        Assert.Equal(receipt.ReceiptNumber, printableReceipt.ReceiptNumber);
+        Assert.Equal("Test Pharmacist", receipt.CashierName);
+        Assert.Equal("Test Pharmacist", receipt.Sale.PharmacistName);
+        Assert.Empty((await pharmacist.GetFromJsonAsync<SaleSummary[]>("/api/sales/queue", Ct))!);
+
+        var creditSale = await Post<SaleSummary>(pharmacist, "/api/sales/drafts", new CreateDraftSaleRequest(_patient, null, [new(_medicine, 1)]));
+        await Post<SaleSummary>(pharmacist, $"/api/sales/{creditSale.Id}/submit", new SubmitSaleRequest([]));
+        await Post<ReceiptDetails>(pharmacist, $"/api/sales/{creditSale.Id}/complete-payment",
+            new CompleteSaleRequest(Guid.NewGuid(), [new("CustomerCredit", 1000, "Synthetic credit approval")]));
+        var repayment = await Post<RepaymentSummary>(pharmacist, $"/api/credit/{creditSale.Id}/repayments", new RepaymentRequest(Guid.NewGuid(), 600, "Cash", null));
+        Assert.Equal(600, repayment.AmountMinor);
+        var account = Assert.Single((await pharmacist.GetFromJsonAsync<CreditAccount[]>("/api/credit", Ct))!);
+        Assert.Equal(400, account.OutstandingMinor);
+        Assert.Single((await pharmacist.GetFromJsonAsync<RepaymentSummary[]>("/api/credit/repayments", Ct))!);
+
+        var approval = new ApproveReturnRequest(sale.Id, "Unopened item returned", [new(receipt.Sale.Items.Single().Id, 1)]);
+        using (var forbidden = await pharmacist.PostAsJsonAsync("/api/returns/approve", approval, Ct))
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        var approved = await Post<SaleReturnSummary>(administrator, "/api/returns/approve", approval);
+        Assert.Equal(approved.Id, Assert.Single((await pharmacist.GetFromJsonAsync<SaleReturnSummary[]>("/api/returns/approved", Ct))!).Id);
+        await Post<SaleReturnSummary>(pharmacist, $"/api/returns/{approved.Id}/execute", new ExecuteReturnRequest(Guid.NewGuid(), "Cash", null));
+
+        await using var verify = Db();
+        var completed = await verify.Sales.SingleAsync(item => item.Id == sale.Id);
+        Assert.Equal(_pharmacist, completed.PharmacistUserId);
+        Assert.Equal(_pharmacist, completed.CashierUserId);
+        Assert.All(await verify.Payments.ToListAsync(), item => Assert.Equal(_pharmacist, item.ReceivedByUserId));
+        Assert.Equal(_pharmacist, Assert.Single(await verify.CreditRepayments.ToListAsync()).ReceivedByUserId);
+        var returned = Assert.Single(await verify.SaleReturns.ToListAsync());
+        Assert.Equal(_admin, returned.ApprovedByUserId);
+        Assert.Equal(_pharmacist, returned.ExecutedByUserId);
+        Assert.Equal(8, await verify.StockMovements.SumAsync(item => item.QuantityDelta));
+        var events = await verify.AuditEvents.ToListAsync();
+        Assert.All(events.Where(item => item.Action is "sale.submitted" or "sale.payment_completed" or "credit.repayment_received" or "return.executed"),
+            item => Assert.Equal(_pharmacist, item.ActorUserId));
+        Assert.Equal(2, events.Count(item => item.Action == "sale.payment_completed"));
+        Assert.Equal(_admin, Assert.Single(events, item => item.Action == "return.approved").ActorUserId);
+        Assert.Equal(RoleNames.Pharmacist, (await pharmacist.GetFromJsonAsync<AuthenticatedUser>("/api/auth/me", Ct))!.Role);
+
+        async Task<T> Post<T>(HttpClient client, string path, object request)
+        {
+            using var response = await client.PostAsJsonAsync(path, request, Ct);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+            return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Ct));
+        }
     }
 
     [PostgreSqlFact]
@@ -340,6 +468,23 @@ public sealed class DatabaseWorkflowTests : IAsyncLifetime
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class SinglePcFactory(string connection) : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Backup:ScheduleEnabled"] = "false",
+            }));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<MediFlowDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<MediFlowDbContext>>();
+                services.AddDbContext<MediFlowDbContext>(options => options.UseNpgsql(connection));
+            });
+        }
     }
 
     [PostgreSqlFact]

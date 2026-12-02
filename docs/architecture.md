@@ -2,8 +2,10 @@
 
 ## Context
 
-MediFlow is a local three-tier web application. Workstations use a browser, but all
-application assets, APIs, authentication, and data remain inside the pharmacy LAN.
+MediFlow is a local three-tier web application. A single Windows PC can run the
+browser, API and PostgreSQL. A pharmacist can dispense and receive payment with
+one login. Additional browser workstations can connect through the private LAN;
+application assets, APIs, authentication and data remain local.
 
 ```text
 Admin browser -----------\
@@ -34,7 +36,8 @@ Cashier browser ----------/                         |
 
 ### Database
 
-- PostgreSQL 18 on the same dedicated server for the MVP.
+- PostgreSQL 18 on the same Windows PC as the application server; that PC may
+  also be the pharmacy workstation.
 - Accessible only from the application server and administrative maintenance
   tools.
 - Uses Entity Framework Core migrations and explicit transaction boundaries.
@@ -63,8 +66,9 @@ services rather than reaching into one another's presentation layer.
 - Concurrency checks and row locks prevent two users from consuming the same stock.
 - Requests that can be retried, especially payment completion, use an idempotency
   key to avoid duplicate transactions.
-- A server or LAN outage stops new transactions; it must never silently create a
-  second independent copy of pharmacy data.
+- An application/database outage stops new transactions; a LAN outage also
+  disconnects extra workstations. No outage silently creates a second independent
+  copy of pharmacy data.
 
 ## Printing
 
@@ -75,9 +79,10 @@ services rather than reaching into one another's presentation layer.
 
 ## Deployment assumptions
 
-- Dedicated Windows mini-PC, SSD, 8-16 GB RAM, wired network where practical.
-- Server and router connected to a UPS.
-- Static LAN address or stable local hostname.
-- Workstation clocks synchronized to the server.
+- Windows PC with SSD and 8-16 GB RAM; it can also run the pharmacy browser.
+- PC connected to a UPS; include router/network equipment when using extra PCs.
+- Local browser access through HTTPS localhost; stable LAN address/hostname for
+  optional extra workstations, with wired connections where practical.
+- Extra workstation clocks synchronized to the server.
 - No public inbound internet access or router port forwarding.
 

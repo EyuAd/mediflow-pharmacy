@@ -2,7 +2,8 @@
 
 Cosmetics share the existing purchase, batch, stock, sales, payment and return
 workflow. The pharmacist prepares the cart and submits it to the cashier queue.
-Cashiers cannot prepare or submit carts, including cosmetic-only carts. Mixed
+The same pharmacist can receive payment and print the receipt on one PC without
+switching roles. Cashiers cannot prepare or submit carts, including cosmetic-only carts. Mixed
 medicine and cosmetics receipts are supported. Cash sales do not require a
 patient or prescription. Customer credit still requires an identified customer.
 

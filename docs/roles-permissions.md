@@ -1,5 +1,9 @@
 # Roles and Permissions
 
+The Pharmacist role includes cashier duties. One employee can prepare a sale,
+open Cashier queue, receive payment and print the receipt with the same login on
+one PC. The separate Cashier role remains available for payment-only employees.
+
 Legend: **Allow** means enabled by default. **Own** limits access to records created
 or handled by that user. **Deny** means the server rejects the action.
 
@@ -15,14 +19,14 @@ or handled by that user. **Deny** means the server rejects the action.
 | Create and edit draft sales | Allow | Allow | Deny |
 | Submit sale to cashier | Allow | Allow | Deny |
 | Cancel unpaid sale with reason | Allow | Own | Deny |
-| Receive credit repayment and print its receipt | Allow | Deny | Allow |
-| View credit balances and repayment history/CSV | Allow | Deny | Allow |
+| Receive credit repayment and print its receipt | Allow | Allow | Allow |
+| View credit balances and repayment history/CSV | Allow | Allow | Allow |
 | Override prescription warning | Allow | Allow + reason | Deny |
 | Edit a submitted sale | Deny; cancel/recreate | Deny; cancel/recreate | Deny |
-| Receive payment for submitted sale | Allow | Deny | Allow |
-| Print/reprint receipt | Allow | Own | Allow |
+| Receive payment for submitted sale | Allow | Allow | Allow |
+| Print/reprint receipt | Allow | Allow | Allow |
 | Approve return | Allow | Deny | Deny |
-| Execute approved return | Allow | Deny | Allow |
+| Execute approved return | Allow | Allow | Allow |
 | Adjust stock | Allow + reason | Deny | Deny |
 | View own activity/shift summary | Allow | Own | Own |
 | View revenue and profit reports | Allow | Deny | Deny |
@@ -55,3 +59,9 @@ Roles are collections of granular permission codes such as:
 
 Backend endpoints and application services must enforce permission codes. The UI
 may hide unavailable controls but hiding a control is not authorization.
+
+Pharmacists receive `payments.receive` and `returns.execute` in addition to their
+clinical and dispensing permissions. Purchases, stock adjustments, return
+approval, financial reports, employee management, audit and backups remain
+administrator-only. The permission migration applies to existing pharmacist
+accounts as well as new installations.

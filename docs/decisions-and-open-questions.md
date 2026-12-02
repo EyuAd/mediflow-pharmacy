@@ -2,15 +2,19 @@
 
 ## Confirmed decisions
 
-- Product name: MediFlow Pharmacy (working name).
-- Single pharmacy and two to three simultaneous users.
+- Product name: MediFlow.
+- Single pharmacy; one Windows PC can host the whole system. Extra LAN
+  workstations and simultaneous users remain optional.
 - English-only MVP.
-- Roles: administrator, pharmacist, and cashier.
+- Roles: administrator, pharmacist with cashier duties, and optional payment-only
+  cashier.
 - Offline means no internet dependency; a local LAN and server are permitted.
 - Browser-based workstations with ASP.NET Core and PostgreSQL on a local server.
-- Dedicated mini-PC recommended as the server.
+- PostgreSQL, MediFlow and the browser can run on the same pharmacy PC.
 - Patient and prescription fields are available but optional.
 - Pharmacist may override a prescription warning with a mandatory reason.
+- Pharmacist can receive sale payments and credit repayments, print receipts and
+  execute administrator-approved refunds with the same login used for dispensing.
 - Cashier receives payment and prints; cashier cannot edit submitted sale contents.
 - Manual medicine entry; no barcode scanner in the MVP.
 - Cash, card, bank transfer, mobile payment, customer credit, and split payment.
@@ -24,10 +28,9 @@
 - FEFO is the default batch-allocation policy.
 - Browser printing is adequate for the initial receipt printer.
 - Returns require an administrator's approval and retain links to original sales.
-- Pharmacists cannot receive payments by default.
 - Cashiers can execute an approved return but cannot approve one.
 - Credit sales require an identified customer.
-- A dedicated server and UPS can be obtained before deployment.
+- A suitable Windows PC and UPS can be obtained before deployment.
 
 ## Open questions before implementation
 

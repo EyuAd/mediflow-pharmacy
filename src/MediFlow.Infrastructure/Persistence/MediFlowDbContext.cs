@@ -361,6 +361,8 @@ public sealed class MediFlowDbContext(DbContextOptions<MediFlowDbContext> option
             PermissionCodes.SalesPrepare,
             PermissionCodes.SalesSubmit,
             PermissionCodes.PrescriptionOverride,
+            PermissionCodes.PaymentsReceive,
+            PermissionCodes.ReturnsExecute,
         };
         var cashierPermissions = new[]
         {

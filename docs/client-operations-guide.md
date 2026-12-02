@@ -1,6 +1,6 @@
 # MediFlow
 ## Setup, backup and update guide
-Release 2026.10.01 | 1 October 2026 | Windows x64
+Release 2026.12.02 | 2 December 2026 | Windows x64
 
 A practical guide for the pharmacy owner, installer and staff. Keep this PDF separately from the server ZIP, together with the ZIP checksum and your installation record. Keep passwords in a password manager, not in this document.
 
@@ -13,7 +13,7 @@ A practical guide for the pharmacy owner, installer and staff. Keep this PDF sep
 | Page | Topic | Who uses it |
 | 2 | Prepare Windows, network and PostgreSQL | Installer |
 | 3 | Install the MediFlow server | Installer |
-| 4 | Connect the other computers securely | Installer |
+| 4 | Set up browser access and optional workstations | Installer |
 | 5 | Accounts and opening the pharmacy system | Administrator |
 | 6 | Catalogue, purchases and supplier Excel files | Administrator / stock staff |
 | 7 | Dispensing, payments, returns and reports | Pharmacy staff |
@@ -28,12 +28,12 @@ The software has passed local automated and browser checks. The client's network
 
 ---
 # 1. Prepare the server
-Use one Windows computer as the server. It stores the database and serves the application. The pharmacist and cashier connect through their browsers on the same private network. Two computers are sufficient if one also hosts the server. The server must stay on while either person is working.
+One Windows PC can run the whole system: PostgreSQL, MediFlow and the employee's browser. A pharmacist can dispense, receive payment and print with one login. Extra computers on the private LAN are optional. Keep the PC on while working; after Windows starts, open MediFlow and confirm the server connects.
 
 ### Before you start
 - Use supported, updated 64-bit Windows. Check the chosen Windows version with the installer before deployment.
-- Connect both computers to the same private pharmacy LAN. Arrange a stable server address with the router administrator; a DHCP reservation is useful.
-- Keep the server, router and network equipment on a suitable UPS. Ordinary offline operation still needs power and the local network.
+- For extra workstations, use the same private LAN and a stable server address. One-PC operation can use https://localhost:5080 without another computer.
+- Keep the PC on a suitable UPS. Include the router/network equipment if using extra workstations. Offline operation still needs power.
 - Prepare the receipt printer driver and actual paper size. Hardware acceptance is a separate on-site step.
 - Download PostgreSQL 18 for Windows x64 ahead of time if the site has no internet. It is not inside the MediFlow ZIP. The .NET runtime is included; Node.js and the .NET SDK are not needed on the client server.
 
@@ -89,12 +89,12 @@ The installer creates the mediflow_production database, applies its schema, crea
 Wait for "MediFlow installation completed successfully." Save the workstation HTTPS address and certificate thumbprint. On the server, open https://localhost:5080 and sign in. Installation files go to C:\Program Files\MediFlow Server. Backups and workstation setup go to C:\ProgramData\MediFlow. A stopped/failed installation is not a completed installation; use page 11 before retrying.
 
 ---
-# 3. Connect the workstations
-PostgreSQL and the application run only on the server. The other computer needs a browser, network access and the public certificate setup below. Repeat for every Windows user who will open MediFlow, including a non-administrator account on the server if necessary.
+# 3. Browser access and workstations
+On one PC, open https://localhost:5080. PostgreSQL and MediFlow run on that same PC. Complete certificate trust for the Windows user who will use the browser, including a regular non-administrator user. Follow the setup below locally; repeat on extra workstations only if needed.
 
 ### Copy the public setup folder
-1. On the server, the Windows administrator copies C:\ProgramData\MediFlow\ClientSetup to trusted media.
-2. Copy that folder to C:\MediFlow-ClientSetup on the workstation.
+1. The Windows administrator locates C:\ProgramData\MediFlow\ClientSetup on the PC hosting MediFlow.
+2. Copy it to C:\MediFlow-ClientSetup locally, or to an extra workstation using trusted media.
 3. Open SETUP.txt in the copied folder. Compare its certificate thumbprint with the value recorded directly from the server. Do not trust an unexplained replacement certificate.
 
 ### Create the shortcut
@@ -109,7 +109,7 @@ Copy and run the complete Install-MediFlowWorkstation.ps1 command from SETUP.txt
 - Open the shortcut. The address should resemble https://PHARMACY-SERVER:5080, using the actual name chosen during installation.
 - Use localhost only while browsing on the server itself. On another computer, localhost points to that other computer and cannot reach the pharmacy server.
 - The page must open without a certificate warning. Check the server name, date/time and imported public certificate if it does not.
-- Sign in with an individual MediFlow account. Disconnect internet access while keeping the LAN running and confirm the page still works.
+- Sign in with an individual MediFlow account. Disconnect internet and confirm operation; keep the LAN running if using extra workstations.
 
 ### Network and certificate upkeep
 Keep the Windows network profile Private for the pharmacy LAN. The installer restricts application access to the private local subnet and blocks workstation access to PostgreSQL. Do not configure internet router port forwarding for this application.
@@ -134,8 +134,8 @@ This reads service, HTTPS, firewall, database-role and backup status, and checks
 In MediFlow, an administrator opens Users and creates an individual account for each employee. Confirm the correct role with the pharmacy owner.
 | Role | Main duties |
 | Administrator | Catalogue and stock setup, users, reports, backup controls and privileged corrections |
-| Pharmacist | Select products and batches, record clinical details when applicable, prepare carts and send them to the cashier |
-| Cashier | Receive queued carts, take payment and print receipts; cannot bypass pharmacist preparation |
+| Pharmacist | Prepare sales, record clinical details, take payments, print receipts, collect credit and execute approved refunds |
+| Cashier (optional) | Payment-only role: receive queued sales, print receipts, collect credit and execute approved refunds |
 
 Passwords are case-sensitive. Record credentials securely and hand them to the correct person. Deactivate departed employees. Deactivation or password recovery invalidates existing sessions on their next server request; an idle screen may remain visible until that request occurs.
 
@@ -174,11 +174,11 @@ After receipt, inspect Stock and Reports -> Current stock. Compare quantity x un
 
 ---
 # 6. Daily pharmacy workflow
-### Pharmacist to cashier
+### Dispense and receive payment
 1. The pharmacist opens Dispensing, searches by product name, batch or barcode, and selects the correct medicine/cosmetic and quantity. Review available stock and expiry information.
 2. Add patient/prescription details where appropriate. Follow the pharmacy's prescription policy; enter a reason if using an allowed prescription-warning override.
-3. Review the cart and send it to the cashier. Submitted carts reserve stock until paid or cancelled.
-4. The cashier opens Cashier queue, chooses the cart, records the actual payment method/amount and completes payment once.
+3. Review the cart and choose Prepare for payment. Stock is reserved until paid or cancelled; payment is not taken yet.
+4. Choose Continue to payment or open Cashier queue. With the same pharmacist login, select the sale, record payment and complete it once. No sign-out or account switch is needed; a separate cashier may also do this.
 5. Print the numbered receipt. If printing fails after payment completed, reprint that receipt; do not take payment or create the sale again.
 
 ### Cancellations, returns and credit
@@ -186,7 +186,7 @@ The preparing pharmacist or administrator can cancel an unpaid sale with a reaso
 
 Customer credit needs an identified customer. Record partial or full repayments against the existing credit account. A repayment increases collections and reduces debt; it is not a new sale. Check the remaining balance and print the repayment receipt when needed.
 
-Returns require approval and the appropriate execution permissions. The current return supports one refund method. Cases requiring both a reduction in outstanding credit and a cash refund need review; split-method returns are not supported.
+Administrators approve returns; pharmacists or cashiers execute approved refunds. The current return supports one refund method. Cases requiring both a credit reduction and a cash refund need review; split-method returns are not supported.
 
 ### Expiry and stock review
 | Priority | Expiry status |
@@ -332,11 +332,11 @@ The protected database configuration is C:\Program Files\MediFlow Server\appsett
 
 ---
 # 11. Client acceptance
-Complete these checks on the client's computers. Practice in a separate test installation. Record results before live use.
+Complete these checks on the client's PC and any optional workstations. Practice in a separate test installation. Record results before live use.
 
 | Check | Result / tester / date |
-| Trusted HTTPS opens on both computers without warnings | __________________________ |
-| Pharmacist and cashier work while internet is disconnected | __________________________ |
+| Trusted HTTPS opens on the PC and any extra workstations | __________________________ |
+| Same pharmacist login dispenses, takes payment and prints offline | __________________________ |
 | Roles and session revocation behave as expected | __________________________ |
 | Cart, payment, stock deduction and receipt totals agree | __________________________ |
 | Real receipt printer prints/reprints with correct margins | __________________________ |

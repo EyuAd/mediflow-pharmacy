@@ -16,7 +16,7 @@ import { DispensingSearch } from './DispensingSearch'
 type SaleLine = { medicineId: string; quantity: string }
 const emptyLine = (): SaleLine => ({ medicineId: '', quantity: '1' })
 
-export function Dispensing() {
+export function Dispensing({ onOpenPayments }: { onOpenPayments?: () => void }) {
   const [medicines, setMedicines] = useState<MedicineSummary[]>([])
   const [batches, setBatches] = useState<BatchStockSummary[]>([])
   const [patients, setPatients] = useState<PatientSummary[]>([])
@@ -33,6 +33,7 @@ export function Dispensing() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [paymentReady, setPaymentReady] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -94,6 +95,7 @@ export function Dispensing() {
     event.preventDefault()
     setError('')
     setSuccess('')
+    setPaymentReady(false)
     const matched = findMedicineByBarcode(medicines, barcode)
     if (!matched) {
       setError(
@@ -108,6 +110,7 @@ export function Dispensing() {
 
   function addMedicine(medicine: MedicineSummary) {
     setError('')
+    setPaymentReady(false)
     setLines((current) => {
       const existingIndex = current.findIndex((line) => line.medicineId === medicine.id)
       if (existingIndex >= 0) {
@@ -132,6 +135,7 @@ export function Dispensing() {
     setSaving(true)
     setError('')
     setSuccess('')
+    setPaymentReady(false)
     try {
       const draft = await salesApi.createDraft({
         patientId: patientId || null,
@@ -154,8 +158,9 @@ export function Dispensing() {
       setOverrideReasons({})
       setLines([emptyLine()])
       setSuccess(
-        `Sale sent to the cashier. Total: ${(submitted.totalMinor / 100).toFixed(2)} ${submitted.currency}.`,
+        `${onOpenPayments ? 'Sale ready for payment' : 'Sale sent to the cashier'}. Total: ${(submitted.totalMinor / 100).toFixed(2)} ${submitted.currency}.`,
       )
+      setPaymentReady(true)
       await load()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not submit the sale.')
@@ -169,6 +174,7 @@ export function Dispensing() {
     setSaving(true)
     setError('')
     setSuccess('')
+    setPaymentReady(false)
     try {
       const overrides = draft.items
         .filter(
@@ -181,8 +187,9 @@ export function Dispensing() {
         }))
       const submitted = await salesApi.submit(draft.id, overrides)
       setSuccess(
-        `Saved draft sent to the cashier. Total: ${(submitted.totalMinor / 100).toFixed(2)} ${submitted.currency}.`,
+        `${onOpenPayments ? 'Saved draft ready for payment' : 'Saved draft sent to the cashier'}. Total: ${(submitted.totalMinor / 100).toFixed(2)} ${submitted.currency}.`,
       )
+      setPaymentReady(true)
       await load()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not submit the saved draft.')
@@ -195,6 +202,7 @@ export function Dispensing() {
     setSaving(true)
     setError('')
     setSuccess('')
+    setPaymentReady(false)
     try {
       await salesApi.cancel(sale.id, cancelReasons[sale.id] || '')
       setSuccess('Unpaid sale cancelled. Reserved stock is available again.')
@@ -218,7 +226,9 @@ export function Dispensing() {
         </span>
       </div>
       <p className="muted">
-        MediFlow reserves unexpired stock by earliest expiry when you send the sale to the cashier.
+        {onOpenPayments
+          ? 'Prepare the sale, then receive payment and print the receipt using the same account. Stock is reserved by earliest expiry.'
+          : 'MediFlow reserves unexpired stock by earliest expiry when you send the sale to the cashier.'}
       </p>
       {error && (
         <p className="error" role="alert">
@@ -229,6 +239,11 @@ export function Dispensing() {
         <p className="success" role="status">
           {success}
         </p>
+      )}
+      {paymentReady && onOpenPayments && (
+        <button className="primary-button compact" type="button" onClick={onOpenPayments}>
+          Continue to payment
+        </button>
       )}
       <form className="scanner-panel" onSubmit={scanMedicine}>
         <div>
@@ -356,7 +371,7 @@ export function Dispensing() {
           disabled={saving || medicines.length === 0}
           type="submit"
         >
-          {saving ? 'Submitting…' : 'Send to cashier'}
+          {saving ? 'Submitting…' : onOpenPayments ? 'Prepare for payment' : 'Send to cashier'}
         </button>
       </form>
       {drafts.length > 0 && (

@@ -9,18 +9,20 @@ and deferred tax scope must be agreed separately.
 
 Record server name/fixed IP, Windows version, LAN/router/UPS, scanner model and
 receipt printer model/paper width. Dell or HP is fine, but a manufacturer does not
-identify those settings. Two computers are sufficient if one is also the server.
+identify those settings. One PC can host the application/database and serve as
+the pharmacy workstation. Extra LAN workstations are optional.
 
 Install on the different client computer following README.md. Use the new
 mediflow_production database, not the developer's demo database. Save credentials
 in a password manager. Complete ClientSetup on each Windows user/workstation and
 compare certificate thumbprints through a trusted channel. HTTPS must open without
 warnings. Run Verify-MediFlowServer.ps1. No internet forwarding, guest Wi-Fi or
-workstation PostgreSQL connections. Check workstation HTTPS, not only localhost.
+workstation PostgreSQL connections. Check local HTTPS and any extra workstations.
 
 ## Test workflow and hardware in a separate test installation
 
-- Disconnect internet while retaining LAN. Test all roles with individual accounts.
+- Disconnect internet while retaining LAN if extra workstations are used. Test
+  individual accounts, including the combined dispensing/payment Pharmacist role.
   Deactivate a signed-in employee: the next request must return to sign-in.
   Reactivation must not revive that cookie. Repeat password reset. Idle screens
   do not instantly vanish: revocation takes effect on the next server request.
@@ -29,7 +31,9 @@ workstation PostgreSQL connections. Check workstation HTTPS, not only localhost.
   Standard package barcodes identify products, not necessarily individual batches.
 - Confirm supplier units per pack, selling units and cost conversion. Never count
   boxes as tablets. Check every batch, complete expiry date, quantity and price.
-- Pharmacist sends a mixed sale to cashier. Cashier takes payment and prints.
+- With one pharmacist login on the same PC, prepare a mixed sale, choose Prepare
+  for payment and then Continue to payment, take payment and print. No sign-out
+  or role switch is needed; submitting the cart does not take payment.
   Stock decreases once; refresh/retry must not duplicate payment. Test competing
   reservations, cancellation and an approved return.
 - Print/reprint on the real receipt printer. Verify paper width, margins, wrapping,
@@ -49,7 +53,7 @@ compare users, last receipt, stock, revenue, returns and debt to control totals.
 Test invalid-checksum rejection, safety backup and old-session rejection.
 
 Reboot the idle client server. Observe automatic PostgreSQL/MediFlow startup and
-both workstations reconnecting. Verify backup catch-up. Assign backup ownership,
+the local browser and any extra workstations reconnecting. Verify backup catch-up. Assign backup ownership,
 retention, disk monitoring and monthly restore drills. Same-disk backups do not
 protect against disk failure.
 
@@ -65,9 +69,9 @@ hardware, security, backup or financial-total defects block live operation.
 
 | Check | Tester/date | Actual result | Pass/fail |
 | --- | --- | --- | --- |
-| Trusted HTTPS on both client computers | | | |
+| Trusted HTTPS on local PC and optional workstations | | | |
 | Offline LAN, roles and session revocation | | | |
-| Scanner and pharmacist → cashier → receipt | | | |
+| Pharmacist prepares, pays and prints with one login; scanner if used | | | |
 | Excel invoice, quantities, prices and reports | | | |
 | Backup restored on test server | | | |
 | Windows reboot and backup catch-up | | | |

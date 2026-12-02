@@ -1,6 +1,6 @@
 # MediFlow Pharmacy
 
-Client handover release: `2026.10.01`. The maintained
+Client handover release: `2026.12.02`. The maintained
 [client operations guide](docs/client-operations-guide.md) and its
 [printable PDF](output/pdf/MediFlow-Setup-Backup-and-Update-Guide.pdf) cover setup,
 workstations, daily operations, backups, recovery and updates. Build the deployment
@@ -9,7 +9,10 @@ The release ZIP excludes credentials, development settings, debug symbols and
 test data. PostgreSQL 18 is installed separately.
 
 MediFlow Pharmacy is an offline-first pharmacy management system designed for a
-single pharmacy with an administrator, pharmacists, and cashiers.
+single pharmacy with an administrator and pharmacists who can also receive
+payments. One Windows PC can host PostgreSQL, the application and the browser
+used for dispensing and payment. A separate Cashier role and extra LAN
+workstations remain available when needed.
 
 ## Status
 
@@ -165,7 +168,7 @@ and stock-ledger entries and a unique receipt number in that same transaction.
 
 Customer-credit balances and repayments are available at `GET /api/credit`,
 `GET /api/credit/repayments`, and `POST /api/credit/{saleId}/repayments`.
-These require `payments.receive` (administrator or cashier). Repayments accept
+These require `payments.receive` (administrator, pharmacist or cashier). Repayments accept
 cash, card, transfer or mobile payment, with a duplicate-submission key.
 Credit refunds and repayments share a sale lock to prevent excessive debt reductions.
 
@@ -174,7 +177,7 @@ Credit refunds and repayments share a sale lock to prevent excessive debt reduct
 - `GET /api/returns/approved` (`returns.execute` permission required)
 - `POST /api/returns/{id}/execute` (`returns.execute` permission required)
 
-Administrators approve return quantities and reasons. Cashiers execute the refund;
+Administrators approve return quantities and reasons. Pharmacists or cashiers execute the refund;
 MediFlow then restores the exact original batches using compensating stock-ledger
 entries. Repeated or concurrent returns cannot exceed the original sold quantity.
 

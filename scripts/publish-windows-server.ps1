@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('win-x64')][string]$Runtime = 'win-x64',
-    [ValidatePattern('^[a-zA-Z0-9._-]+$')][string]$ReleaseId = '2026.10.01'
+    [ValidatePattern('^[a-zA-Z0-9._-]+$')][string]$ReleaseId = '2026.12.02'
 )
 
 $ErrorActionPreference = 'Stop'

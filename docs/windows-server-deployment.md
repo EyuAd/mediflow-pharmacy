@@ -1,16 +1,17 @@
 # MediFlow Windows installation
 
-MediFlow is the confirmed product name. One Windows computer hosts PostgreSQL
-and MediFlow; pharmacist and cashier use browsers on the private LAN. Two
-computers are sufficient if the server is also one workstation. Normal operation,
-barcode scanning and Excel imports do not require internet.
+MediFlow is the confirmed product name. One Windows PC can host PostgreSQL,
+MediFlow and the employee's browser. The Pharmacist role can prepare sales,
+receive payments and print receipts with the same login. Extra workstations on
+the private LAN and the separate payment-only Cashier role remain optional.
+Normal operation, barcode scanning and Excel imports do not require internet.
 
 ## Prerequisites
 
 - Supported, security-updated 64-bit Windows; prefer Windows 11.
 - PostgreSQL 18 installed locally with automatic startup. Bring its installer
   separately if the client has no internet: it is not included in this ZIP.
-- Private Windows network, stable server name/IP (router DHCP reservation), UPS.
+- UPS; for extra workstations, a private Windows network and stable server name/IP.
 - Individual staff accounts, printer driver and USB keyboard-mode scanner.
 - PostgreSQL administrator password recorded in a password manager.
 
@@ -55,7 +56,12 @@ Backups, session keys and workstation setup: `C:\ProgramData\MediFlow`
 
 Never copy appsettings.Local.json to a workstation: it contains credentials.
 
-## Workstation certificate and shortcut
+## Browser access and optional workstations
+
+For one-PC use, open `https://localhost:5080` on the PC hosting MediFlow. The
+database and application services must be running on that PC. Complete certificate
+trust below for the regular Windows user who operates the pharmacy; the setup
+folder can be copied locally instead of transferred to another computer.
 
 Copy only `C:\ProgramData\MediFlow\ClientSetup` from the server to each
 workstation using trusted media. Independently compare the certificate thumbprint
@@ -79,9 +85,11 @@ certificate and updated workstation trust.
 .\Verify-MediFlowServer.ps1 -ExpectClean
 ```
 
-Checks are read-only. Follow HANDOVER.md and CLIENT-ACCEPTANCE.md for actual LAN,
-scanner, printer, reboot and restore tests. Create individual pharmacist/cashier
-accounts. Practice in a separate test installation, not the production database.
+Checks are read-only. Follow the separate operations PDF or the repository's
+handover guide and client acceptance checklist for actual printer, reboot,
+restore and optional LAN/scanner tests. Create an individual Pharmacist account
+for daily dispensing and payment; keep administrator tasks under an Admin login.
+Practice in a separate test installation, not the production database.
 
 ## Updates and older HTTP installations
 
@@ -114,7 +122,9 @@ Redistribute ClientSetup and recheck workstation trust afterwards.
 
 ## Operations
 
-MediFlowPharmacyServer starts automatically. Inspect services.msc or run:
+MediFlowPharmacyServer starts automatically on the same PC used for dispensing
+and payment. After Windows starts, open MediFlow and check the connection.
+Inspect services.msc or run:
 
 ```powershell
 Get-Service MediFlowPharmacyServer

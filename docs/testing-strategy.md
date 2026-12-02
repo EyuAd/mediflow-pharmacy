@@ -36,15 +36,17 @@ the ordinary suite unless `MEDIFLOW_TEST_POSTGRES` is set by that script.
 
 - Role-aware navigation.
 - Form validation and clear failure states.
-- Pharmacist submission and cashier completion flows.
+- Pharmacist submission and payment completion with the same login, plus the
+  optional separate-cashier flow.
 - Cashier inability to edit submitted items.
 - Print layouts at supported paper sizes.
 
 ### End-to-end and deployment tests
 
 - Full purchase-to-sale-to-return workflow.
-- Operation from two or three workstations simultaneously.
-- Internet disconnected while LAN remains available.
+- Dispensing, payment and receipt printing on one PC with one pharmacist login.
+- Optional extra workstations operating simultaneously.
+- Internet disconnected; LAN remains available if extra workstations are used.
 - Server restart and application recovery.
 - Browser refresh during draft and payment workflows.
 - Backup on the server and restore to a clean environment.
@@ -57,4 +59,5 @@ the ordinary suite unless `MEDIFLOW_TEST_POSTGRES` is set by that script.
 - Automated test suite, lint, formatting, and type checking pass.
 - Revenue and stock reconciliation fixtures match expected control totals.
 - Restore drill succeeds.
-- Admin, pharmacist, and cashier acceptance scripts pass with the client.
+- Admin and combined pharmacist/payment acceptance scripts pass with the client;
+  test the separate Cashier role when used.

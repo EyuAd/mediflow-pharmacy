@@ -277,7 +277,9 @@ function App() {
         {view === 'cosmetics' && canViewCatalogue && (
           <Catalogue key="cosmetics" canManage={canManageCatalogue} productKind="Cosmetic" />
         )}
-        {view === 'dispensing' && canPrepareSales && <Dispensing />}
+        {view === 'dispensing' && canPrepareSales && (
+          <Dispensing onOpenPayments={canReceivePayments ? () => setView('queue') : undefined} />
+        )}
         {view === 'credit' && canReceivePayments && <CreditAccounts />}
         {view === 'queue' && canReceivePayments && <CashierQueue />}
         {view === 'returns' && (canApproveReturns || canExecuteReturns) && (

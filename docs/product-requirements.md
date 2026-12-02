@@ -11,9 +11,15 @@ internet access.
 - **Administrator:** manages users, configuration, purchasing, inventory controls,
   financial reports, audit history, backups, and restoration.
 - **Pharmacist:** prepares sales, optionally records patient and prescription
-  information, and performs documented prescription-warning overrides.
-- **Cashier:** receives payment for pharmacist-submitted sales and prints receipts.
-  A cashier cannot edit the submitted sale.
+  information, performs documented prescription-warning overrides, receives sale
+  payments and credit repayments, prints receipts, and executes approved refunds.
+- **Cashier (optional):** receives payment for pharmacist-submitted sales, prints
+  receipts, collects credit repayments and executes approved refunds. A cashier
+  cannot prepare sales, edit a submitted sale or approve a return.
+
+One Windows PC may host the database, application and browser. A pharmacist can
+complete dispensing and payment with one login. Administrator-only functions
+remain separate; additional LAN workstations are optional.
 
 ## MVP capabilities
 
@@ -24,7 +30,7 @@ internet access.
 5. Stock ledger, stock balances, expiry warnings, and low-stock warnings.
 6. Optional patient and prescription records.
 7. Prescription-required warning with pharmacist override and mandatory reason.
-8. Pharmacist-to-cashier pending-sale workflow.
+8. Pending-sale workflow supporting pharmacist payment or a separate cashier.
 9. Cash, card, bank transfer, mobile payment, customer credit, and split payments.
 10. Printable receipts.
 11. Returns and controlled stock adjustments with reasons.
@@ -43,12 +49,13 @@ internet access.
 5. Missing prescription information produces a warning for medicines configured as
    prescription-required.
 6. A pharmacist may override the warning only after entering a reason.
-7. Pharmacist submits the sale to the cashier; submitted clinical and item details
+7. Pharmacist submits the sale for payment; submitted clinical and item details
    become locked.
-8. Cashier records one or more payments.
+8. The same pharmacist or a separate cashier records one or more payments in
+   Cashier queue.
 9. The server completes payment, stock deduction, receipt numbering, and audit
    events in one transaction.
-10. Cashier prints the receipt.
+10. The employee prints the receipt.
 
 ## Financial definitions
 
@@ -65,13 +72,15 @@ internet access.
 
 - All three roles can complete their authorized workflows and are rejected from
   prohibited workflows.
-- Two or three users can operate concurrently without overselling stock.
+- One pharmacist can dispense, receive payment and print on one PC without
+  switching roles; optional extra users cannot oversell stock.
 - The system works while internet access is disconnected.
 - A submitted sale cannot be altered by a cashier.
 - Completing or reversing a sale produces traceable financial and stock records.
 - Revenue reports reconcile to completed sales, returns, discounts, and payments.
 - A backup can be restored to a clean test installation successfully.
-- The application can be installed and used on the client's local network.
+- The application can be installed and used on one Windows PC or the client's
+  private local network.
 
 ## Deferred scope
 

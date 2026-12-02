@@ -575,6 +575,16 @@ namespace MediFlow.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermissionId = new Guid("a0000000-0000-0000-0000-000000000008")
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermissionId = new Guid("a0000000-0000-0000-0000-000000000017")
+                        },
+                        new
+                        {
                             RoleId = new Guid("33333333-3333-3333-3333-333333333333"),
                             PermissionId = new Guid("a0000000-0000-0000-0000-000000000003")
                         },

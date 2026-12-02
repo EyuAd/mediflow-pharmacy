@@ -110,6 +110,24 @@ try {
     Assert-True ($response.StatusCode -eq 200) 'Cashier login failed.'; $response.Dispose()
     $response = Request $cashier GET '/api/reports/stock'
     Assert-True ($response.StatusCode -eq 403) 'Cashier could read administrator stock valuation.'; $response.Dispose()
+    $pharmacistPassword = [guid]::NewGuid().ToString('N') + '!'
+    $response = Request $admin POST '/api/users' @{ username = 'release_pharmacist'; fullName = 'Test Pharmacist'; password = $pharmacistPassword; role = 'Pharmacist' }
+    Assert-True ($response.StatusCode -eq 201) 'Test pharmacist creation failed.'; $response.Dispose()
+    $pharmacist = [MediFlowPinnedTestClient]::Create($certificate.Thumbprint); $clients.Add($pharmacist)
+    $response = Request $pharmacist POST '/api/auth/login' @{ username = 'release_pharmacist'; password = $pharmacistPassword }
+    Assert-True ($response.StatusCode -eq 200) 'Pharmacist login failed.'
+    $pharmacistSession = Read-Json $response; $response.Dispose()
+    foreach ($permission in @('sales.prepare', 'sales.submit', 'payments.receive', 'returns.execute')) {
+        Assert-True ($pharmacistSession.permissions -contains $permission) "Pharmacist is missing $permission."
+    }
+    foreach ($path in @('/api/sales/queue', '/api/credit', '/api/returns/approved')) {
+        $response = Request $pharmacist GET $path
+        Assert-True ($response.StatusCode -eq 200) "Combined pharmacist role could not open $path."; $response.Dispose()
+    }
+    foreach ($path in @('/api/reports/stock', '/api/users', '/api/backups', '/api/returns/eligible-sales')) {
+        $response = Request $pharmacist GET $path
+        Assert-True ($response.StatusCode -eq 403) "Pharmacist could access administrator function $path."; $response.Dispose()
+    }
     foreach ($active in @($false, $true)) {
         $response = Request $admin PUT "/api/users/$userId/active" @{ isActive = $active }
         Assert-True ($response.StatusCode -eq 204) 'Account status change failed.'; $response.Dispose()
@@ -145,7 +163,7 @@ try {
     Assert-True ($response.StatusCode -eq 401) 'Restoring an old password/session version revived an old cookie.'; $response.Dispose()
     $response = Request $admin POST '/api/auth/login' @{ username = 'release_admin'; password = $environment.BootstrapAdmin__Password }
     Assert-True ($response.StatusCode -eq 200) 'Restored credentials could not log in with a new session.'; $response.Dispose()
-    Write-Host 'PASS: self-contained release, clean PostgreSQL, pinned HTTPS, secure cookie, role boundary, session revocation, HTTP rejection, transactional restore and retired-cookie rejection after restart.' -ForegroundColor Green
+    Write-Host 'PASS: self-contained release, clean PostgreSQL, pinned HTTPS, secure cookie, combined pharmacist/cashier permissions, administrator boundaries, session revocation, HTTP rejection, transactional restore and retired-cookie rejection after restart.' -ForegroundColor Green
 } finally {
     foreach ($client in $clients) { $client.Dispose() }
     if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force; $process.WaitForExit() }

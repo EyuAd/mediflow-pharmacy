@@ -3,9 +3,10 @@
 ## Product
 
 MediFlow Pharmacy is an offline-first pharmacy management system for a single
-pharmacy with two to three simultaneous users. It runs on a local Windows server
-and is accessed from workstation browsers over the pharmacy LAN. Internet access
-must never be required for routine operation.
+pharmacy using one Windows PC or two to three simultaneous users on a pharmacy
+LAN. On one PC, the pharmacist prepares sales, takes payment and prints receipts
+with the same account; that PC also hosts the application and database. Internet
+access must never be required for routine operation.
 
 ## Architecture rules
 
